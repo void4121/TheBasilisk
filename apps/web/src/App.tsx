@@ -1,7 +1,9 @@
 // App shell: top bar, grouped sidebar, and the current page (graph workspace, case pages, plugin tabs,
 // or the profile pages Plugins / Account that are reached from the profile menu).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, Case, Edge, Job, Node, PluginInfo } from "./api";
+import { api, Case, Edge, Job, Node, PluginInfo, streamJob } from "./api";
+import AssetsPage, { AssetActions } from "./components/assets/AssetsPage";
+import DomainsPage from "./components/assets/DomainsPage";
 import CaseDialog from "./components/CaseDialog";
 import { EvidencePage, NotesPage, ReportPage } from "./components/CasePages";
 import CommandPalette, { Command } from "./components/CommandPalette";
@@ -15,9 +17,9 @@ import TopBar from "./components/TopBar";
 import PluginTab from "./plugin-ui/PluginTab";
 import { Icon } from "./icons";
 
-type View = "graph" | "notes" | "evidence" | "report" | "plugins" | "account" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
-const CASE_VIEWS = ["graph", "notes", "evidence", "report"];
-const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "globe" };
+type View = "graph" | "assets" | "domains" | "notes" | "evidence" | "report" | "plugins" | "account" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+const CASE_VIEWS = ["graph", "assets", "domains", "notes", "evidence", "report"];
+const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "route" };
 
 export default function App() {
   const [view, setViewRaw] = useStored<string>("view", "graph");
@@ -71,9 +73,32 @@ export default function App() {
   const applicable = plugins.flatMap((p) => p.transforms.map((t) => ({ ...t, plugin: p.name })))
     .filter((t) => !t.needs_options && selTypes.size > 0 && [...selTypes].some((x) => t.input_types.includes(x)));
 
+  const assetCount = graph.nodes.filter((n) => n.type === "ip").length;
+  const allTransforms = plugins.flatMap((p) => p.transforms);
+  const runOn = async (tid: string, ids: number[], active: boolean) => {
+    if (!caseId) return;
+    const t = allTransforms.find((x) => x.id === tid);
+    if ((active || (t && !t.passive)) && !confirm(`"${t?.name ?? tid}" is ACTIVE: it sends traffic to the target.\n\nOnly scan systems you are authorised to test. Run it?`)) return;
+    try {
+      const j = await api.startJob(caseId, tid, ids);
+      setFocusJob(j.id);
+      say(`Job #${j.id} started: ${t?.name ?? tid}. Results appear when it finishes.`);
+      streamJob(j.id, () => undefined, (done) => jobFinished(done));
+    } catch (e) { fail(e); }
+  };
+  const actions: AssetActions = {
+    showInGraph: (id) => { setView("graph"); setSelected([id]); setTimeout(() => graphRef.current?.focus(id), 150); },
+    run: (tid, ids, active) => void runOn(tid, ids, active),
+    addAndRun: (type, value, tid) => { if (caseId) api.addEntity(caseId, type, value).then((n) => { loadGraph(); void runOn(tid, [n.id], false); }).catch(fail); },
+    has: (tid) => allTransforms.some((t) => t.id === tid),
+  };
+  const [assetQuery, setAssetQuery] = useState("");
+
   const groups: NavGroup[] = [
     { title: "Case", items: [
       { view: "graph", label: "Graph", icon: "share", badge: graph.nodes.length ? String(graph.nodes.length) : undefined },
+      { view: "assets", label: "Assets", icon: "table", badge: assetCount ? String(assetCount) : undefined },
+      { view: "domains", label: "Domains", icon: "globe" },
       { view: "notes", label: "Notes", icon: "file" }, { view: "evidence", label: "Evidence", icon: "clip" }, { view: "report", label: "Report", icon: "printer" }] },
     { title: "Tools", items: pluginTabs.map((t) => ({ view: t.view, label: t.title, icon: TAB_ICONS[t.pluginId] ?? "wrench" })) },
   ];
@@ -82,6 +107,8 @@ export default function App() {
     const go = (v: View) => () => setView(v);
     const list: Command[] = [
       { id: "v:graph", label: "Go to Graph", run: go("graph") },
+      { id: "v:assets", label: "Go to Assets (host search)", run: go("assets") },
+      { id: "v:domains", label: "Go to Domains", run: go("domains") },
       { id: "v:notes", label: "Go to Notes", run: go("notes") },
       { id: "v:evidence", label: "Go to Evidence", run: go("evidence") },
       { id: "v:report", label: "Go to Report", run: go("report") },
@@ -111,6 +138,8 @@ export default function App() {
           currentCase={current} selected={selNodes} refreshGraph={loadGraph} />
       </div>
     );
+    if (current && view === "assets") return <AssetsPage key={assetQuery} nodes={graph.nodes} edges={graph.edges} actions={actions} initialQuery={assetQuery} />;
+    if (current && view === "domains") return <DomainsPage nodes={graph.nodes} edges={graph.edges} actions={actions} onIp={(ip) => { setAssetQuery(`ip:${ip}`); setView("assets"); }} />;
     if (current && view === "notes") return <div className="min-h-0 flex-1 overflow-auto"><NotesPage c={current} /></div>;
     if (current && view === "evidence") return <div className="min-h-0 flex-1 overflow-auto"><EvidencePage c={current} /></div>;
     if (current && view === "report") return <div className="min-h-0 flex-1 overflow-auto"><ReportPage c={current} /></div>;

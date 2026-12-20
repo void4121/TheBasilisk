@@ -15,7 +15,9 @@ Forgot your password: `make reset-password u=admin`.
 - Cases with scope; entities and relationships in a graph (views, type filter, path finding, Ctrl+K palette).
 - Transforms from plugins run as jobs: live output, cancel, history. Active transforms are refused outside scope.
 - Plugins: `dns_basic` (+ Bulk import tab), `nmap` (presets, scan builder, history/diff), `recon_ng`
-  (workspace per case, marketplace, API keys), `openvas` (vulnerability scans via your local gvmd, report import).
+  (workspace per case, marketplace, API keys), `openvas` (vulnerability scans via your local gvmd, report import),
+  `passive_intel` (ReconUI merged in: keyless subdomains, DNS/mail profile, RDAP, RIPEstat, Shodan InternetDB, org search, light probe).
+- **Assets** page (Censys-style host search: `port:443 -shared:true has:vuln`, facets, CSV) and **Domains** page (mail security, dangling CNAMEs).
 - Notes and evidence files per case/entity, printable HTML / Markdown reports.
 - Maltego-style graph: entity palette (drag onto the canvas), hierarchical tree layout with orthogonal links, right-click transforms, resizable panels.
 - Local login. Data lives in `data/` (DB, `secrets.json`, `evidence/`, plugin files): back that folder up.

@@ -1,0 +1,14 @@
+schema_version: 1
+id: passive_intel
+name: Passive intel (ReconUI)
+version: 0.1.0
+description: Censys/Shodan-style coverage from free keyless sources - subdomains (CT logs, passive DNS, archives), DNS/mail profile, RDAP, RIPEstat, Shodan InternetDB, ARIN/RIPE org search - plus one light active probe.
+entry: backend/transforms.py
+ui:
+  tabs:
+    - {id: recon, title: Recon runner, component: ReconTab, placement: case}
+settings:
+  - {key: max_subdomains, label: Max subdomains kept per domain, type: int, default: 1000}
+  - {key: enrich_cap, label: Max IPs enriched by the footprint pipeline, type: int, default: 512}
+  - {key: probe_ports, label: Active probe ports, type: string, default: "", help: "Empty = ~50 common ports. Otherwise e.g. 22,80,443,8000-8100 (max 1024)."}
+  - {key: probe_timeout, label: Active probe timeout per connection (s), type: int, default: 3}

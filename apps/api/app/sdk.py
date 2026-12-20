@@ -25,6 +25,11 @@ Running external tools (ADR 0002): use run_process, never subprocess/os.system y
         raise RuntimeError(f"nmap exited {proc.returncode}")
 
 Private files (raw tool output, caches) go in plugin_data_dir("<plugin id>").
+
+Querying public web APIs (ADR 0013): use fetch, never your own HTTP client. It enforces timeouts, size caps,
+retries and a per-host limit; errors are FetchError with a short message.
+
+    data = await fetch("https://internetdb.shodan.io/192.0.2.1", ok_status=(200, 404))
 """
 import re
 from contextvars import ContextVar
@@ -171,7 +176,9 @@ def plugin_data_dir(plugin_id: str) -> Path:
 
 
 # Imported last: app.process needs LogLine defined above.
+from .http import FetchError, fetch  # noqa: E402
 from .process import Process, ProcessError, run_process  # noqa: E402
 
 __all__ = ["InputEntity", "EntityOut", "EdgeOut", "LogLine", "TransformMeta", "transform", "ActionMeta", "action",
-           "RunContext", "current_run", "get_setting", "get_secret", "plugin_data_dir", "run_process", "Process", "ProcessError"]
+           "RunContext", "current_run", "get_setting", "get_secret", "plugin_data_dir", "run_process", "Process", "ProcessError",
+           "fetch", "FetchError"]

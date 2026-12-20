@@ -13,6 +13,7 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | add a tool integration               | `plugins/<id>/` (copy `plugins/dns_basic`)        |
 | add a transform                      | that plugin's `backend/transforms.py` (`@transform`) |
 | run an external tool (nmap, ...)     | `app.sdk.run_process(argv, allow={...})` (ADR 0002; see `plugins/nmap`) |
+| call a public web API (crt.sh, ...)  | `await app.sdk.fetch(url, ...)` (ADR 0013; see `plugins/passive_intel`) |
 | add a plugin-specific UI tab         | `plugins/<id>/frontend/index.tsx` + manifest `ui:` (ADR 0004; see `plugins/dns_basic`) |
 | add a small plugin backend call for a tab | `@action` in the plugin backend (ADR 0004) |
 | change core data model               | `apps/api/app/models.py` + `make migration m="..."` (+ ADR) |

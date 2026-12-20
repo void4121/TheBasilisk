@@ -85,3 +85,22 @@ All committed; 71 backend tests pass; strict TS build passes; UI clicked through
 Owner decisions: no GitHub/Copilot; single user; backups by copying the repo/bundle + `data/`.
 Kali checks to do: recon-ng tab (refresh marketplace, install recon/domains-hosts/hackertarget, run on a domain),
 nmap builder scan, login setup. Next ideas: docs/ROADMAP.md "Next".
+
+## Session 4 update (Claude Code, 2026-12-20) - branch `phase2-jobs-and-tools`, phases 11-13
+84 backend tests pass; strict TS build passes; every new page screenshotted in headless Firefox (Marionette).
+- **11 UI redesign** (ADR 0011): top bar (case switcher, scope badge, Ctrl+K button, jobs indicator, **profile menu**
+  top-right with Plugins & API keys / Account & password / Log out); grouped collapsible sidebar (Case: Graph, Assets,
+  Domains, Notes, Evidence, Report; Tools: plugin tabs); Timeline removed from the UI (owner request; API kept);
+  graph workspace with draggable dividers (palette | graph | inspector, jobs dock below; sizes in localStorage);
+  Maltego-style entity palette (quick add with type detection, drag a type onto the canvas); own tree layout
+  (`treeLayout.ts`, default "Tree →") with orthogonal links; zoom clamped so a single node is not huge; right-click
+  transform menu; legend with counts.
+- **12 OpenVAS** (ADR 0012): `plugins/openvas`, GMP over gvmd's socket/TLS (stdlib, no gvm-cli); scan as a job
+  (progress, cancel = stop_task), report import, tab. ONLY TESTED WITH A FAKE gvmd: verify on Kali
+  (`sudo usermod -aG _gvm $USER`, then set username/password in Plugins & API keys).
+- **13 ReconUI merged** (ADR 0013): `app.sdk.fetch` (SDK contract addition), `plugins/passive_intel` (keyless
+  subdomains/DNS profile/RDAP/RIPEstat/InternetDB/org search/footprint pipeline + active `probe`), core **Assets**
+  (Censys-style query language + facets + drawer + CSV) and **Domains** pages, **Recon runner** tab.
+  ONLY TESTED WITH MOCKED SOURCES: run a footprint of a domain you own on Kali to check the live APIs.
+Kali checks to do: OpenVAS tab connects + a scan of a lab host; passive footprint of a real domain; graph layouts on a
+big case; everything from the session 3 list.

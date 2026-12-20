@@ -13,9 +13,12 @@
 - Notes, evidence files, timeline, HTML/Markdown reports (ADR 0009). Audit log dropped (single user).
 - Typed API client, command palette, saved graph views, path finding (ADR 0010).
 
+- UI redesign (ADR 0011), OpenVAS plugin (ADR 0012), `app.sdk.fetch` + ReconUI merged as `passive_intel`, Assets and Domains pages (ADR 0013).
+
 ## Next (suggestions, not agreed yet)
 1. Verify recon-ng against the real tool on Kali; fix any CLI/schema differences in `plugins/recon_ng/backend/`.
-2. More Kali tool plugins (e.g. theHarvester, whois, dnsrecon, subfinder, amass, whatweb) - copy `plugins/nmap`.
+2. More Kali tool plugins (e.g. theHarvester, whois, dnsrecon, subfinder, amass, whatweb, httpx, gowitness screenshots) - copy `plugins/nmap`.
+   ReconUI's extension list: GitHub/GitLab secret search, HIBP domain check, exiftool on documents, cloud bucket checks, BGP peers (bgp.he.net), APNIC/LACNIC/AFRINIC search, DNS history.
 3. Event bus / hooks (plugins react to "entity added", "job finished").
 4. Case delete/archive, import/export of a case (zip of DB rows + evidence).
 5. Response models for the remaining routes (plugins, notes, timeline) so more of the UI is typed from OpenAPI.
