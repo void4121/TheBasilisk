@@ -1,0 +1,53 @@
+<report id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" format_id="a994b278-1f62-11e1-96ac-406186ea4fc5" extension="xml" content_type="text/xml">
+  <name>2026-12-20T14:00:00Z</name>
+  <report id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee">
+    <scan_run_status>Done</scan_run_status>
+    <results start="1" max="-1">
+      <result id="r1">
+        <name>Apache Log4j Remote Code Execution (Log4Shell)</name>
+        <host>192.0.2.10<asset asset_id="x"/><hostname>www.example.org</hostname></host>
+        <port>443/tcp</port>
+        <nvt oid="1.3.6.1.4.1.25623.1.0.117838">
+          <type>nvt</type>
+          <name>Apache Log4j Remote Code Execution (Log4Shell)</name>
+          <family>Web application abuses</family>
+          <cvss_base>10.0</cvss_base>
+          <tags>cvss_base_vector=AV:N/AC:L|summary=Apache Log4j is prone to a remote code execution vulnerability.|insight=JNDI lookups.|impact=Full takeover.|solution_type=VendorFix</tags>
+          <solution type="VendorFix">Update to version 2.17.1 or later.</solution>
+          <refs><ref type="cve" id="CVE-2021-44228"/><ref type="cve" id="CVE-2021-45046"/><ref type="url" id="https://logging.apache.org/"/></refs>
+        </nvt>
+        <threat>High</threat>
+        <severity>10.0</severity>
+        <qod><value>95</value><type>remote_vul</type></qod>
+        <description>Detected via JNDI callback.</description>
+      </result>
+      <result id="r2">
+        <name>SSL/TLS: Report Weak Cipher Suites</name>
+        <host>192.0.2.11</host>
+        <port>443/tcp</port>
+        <nvt oid="1.3.6.1.4.1.25623.1.0.103440"><name>SSL/TLS: Report Weak Cipher Suites</name>
+          <tags>summary=Weak ciphers offered.|solution_type=Mitigation</tags><solution type="Mitigation">Disable weak ciphers.</solution><refs/></nvt>
+        <threat>Medium</threat><severity>5.0</severity><qod><value>98</value></qod><description>RC4</description>
+      </result>
+      <result id="r3">
+        <name>ICMP Timestamp Detection</name>
+        <host>192.0.2.10</host>
+        <port>general/icmp</port>
+        <nvt oid="1.3.6.1.4.1.25623.1.0.103190"><name>ICMP Timestamp Detection</name><tags>summary=Timestamps.</tags><refs><ref type="cve" id="CVE-1999-0524"/></refs></nvt>
+        <threat>Low</threat><severity>2.1</severity><qod><value>80</value></qod><description/>
+      </result>
+      <result id="r4">
+        <name>OS Detection Consolidation and Reporting</name>
+        <host>192.0.2.10</host><port>general/tcp</port>
+        <nvt oid="1.3.6.1.4.1.25623.1.0.105937"><name>OS Detection Consolidation and Reporting</name><tags/><refs/></nvt>
+        <threat>Log</threat><severity>0.0</severity><qod><value>80</value></qod><description>Linux</description>
+      </result>
+      <result id="r5">
+        <name>Possible guessed thing</name>
+        <host>192.0.2.10</host><port>22/tcp</port>
+        <nvt oid="1.3.6.1.4.1.25623.1.0.999999"><name>Possible guessed thing</name><tags/><refs/></nvt>
+        <threat>Medium</threat><severity>6.0</severity><qod><value>30</value></qod><description/>
+      </result>
+    </results>
+  </report>
+</report>

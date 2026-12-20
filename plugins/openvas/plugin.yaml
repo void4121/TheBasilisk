@@ -1,0 +1,35 @@
+schema_version: 1
+id: openvas
+name: OpenVAS / Greenbone
+version: 0.1.0
+description: Vulnerability scans with your local OpenVAS (gvmd) - progress in Jobs, findings as ports and vulnerabilities in the graph; import reports from scans run in Greenbone's web UI. Active - scope-checked.
+entry: backend/transforms.py
+ui:
+  tabs:
+    - {id: scans, title: OpenVAS, component: OpenvasTab, placement: case}
+settings:
+  - key: connection
+    label: Connection
+    type: choice
+    choices: [socket, tls]
+    default: socket
+    help: socket = gvmd's Unix socket on this machine (your user must be in the _gvm group); tls = gvmd listening on a TCP port.
+  - {key: socket_path, label: gvmd socket, type: string, default: /run/gvmd/gvmd.sock}
+  - {key: tls_host, label: TLS host, type: string, default: 127.0.0.1}
+  - {key: tls_port, label: TLS port, type: int, default: 9390}
+  - {key: tls_verify, label: Verify the TLS certificate, type: bool, default: false, help: gvmd's default certificate is self-signed.}
+  - {key: username, label: OpenVAS username, type: string, default: admin, help: The account you log in to Greenbone's web UI with (gvm-setup created 'admin').}
+  - {key: password, label: OpenVAS password, type: secret}
+  - key: import_levels
+    label: Import findings of
+    type: choice
+    choices: [Critical and High, Medium and above, Low and above, Everything (incl. log)]
+    default: Low and above
+  - {key: min_qod, label: Minimum quality of detection (%), type: int, default: 70, help: OpenVAS's own default is 70. Lower shows more (less certain) findings.}
+  - key: alive_test
+    label: Default alive test
+    type: choice
+    choices: [Scan Config Default, ICMP Ping, TCP-ACK Service Ping, TCP-SYN Service Ping, ARP Ping, "ICMP, TCP-ACK Service & ARP Ping", Consider Alive]
+    default: Scan Config Default
+    help: Use "Consider Alive" for hosts that block ping (otherwise OpenVAS skips them as dead).
+  - {key: poll_seconds, label: Progress check interval (s), type: int, default: 15}
