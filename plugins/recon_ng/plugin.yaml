@@ -1,0 +1,28 @@
+schema_version: 1
+id: recon_ng
+name: recon-ng
+version: 0.1.0
+description: Runs recon-ng modules (one workspace per case) and adds their findings to the graph. Needs recon-ng (preinstalled on Kali).
+entry: backend/transforms.py
+ui:
+  tabs:
+    - {id: recon, title: recon-ng, component: ReconTab, placement: case}
+settings:
+  - key: home_dir
+    label: recon-ng home folder
+    type: string
+    default: ""
+    help: Empty = a private home under data/plugins/recon_ng/home (your own ~/.recon-ng is not touched). Set e.g. /home/kali to share modules and workspaces with your normal recon-ng.
+  # API keys are copied into recon-ng's keys.db before each run. Add more here with the exact recon-ng key name
+  # (see `keys list` in recon-ng) AND in backend/cli.py:KEY_NAMES.
+  - {key: shodan_api, label: Shodan API key, type: secret}
+  - {key: github_api, label: GitHub token, type: secret}
+  - {key: hunter_api, label: Hunter.io API key, type: secret}
+  - {key: ipinfo_api, label: ipinfo.io token, type: secret}
+  - {key: virustotal_api, label: VirusTotal API key, type: secret}
+  - {key: censysio_id, label: Censys API ID, type: secret}
+  - {key: censysio_secret, label: Censys API secret, type: secret}
+  - {key: bing_api, label: Bing API key, type: secret}
+  - {key: builtwith_api, label: BuiltWith API key, type: secret}
+  - {key: google_api, label: Google API key, type: secret}
+  - {key: google_cse, label: Google custom search engine id, type: secret}

@@ -36,3 +36,5 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   route, first-run setup screen, login throttling, Origin check, `make reset-password`. Still binds to 127.0.0.1.
 - **Plugin settings & secrets** (ADR 0006): declared in `plugin.yaml` `settings:`; values in `plugin_settings`, secrets in
   `data/secrets.json` (0600, never returned by the API, masked in job output); read with `get_setting` / `get_secret`.
+- **Tool plugins**: `plugins/nmap` (ADR 0002) and `plugins/recon_ng` (ADR 0007, one recon-ng workspace per case,
+  keys synced from the secrets store, marketplace in its tab). Both run tools only via `run_process`.

@@ -42,10 +42,10 @@ async def run_action(plugin_id: str, action_id: str, body: ActionIn, db: Session
         raise HTTPException(404, "unknown plugin action")
     if body.case_id is not None and not db.get(Case, body.case_id):
         raise HTTPException(404, "case not found")
-    _, fn = found
+    meta, fn = found
     token = _RUN.set(RunContext(plugin_id, body.case_id))
     try:
-        return await asyncio.wait_for(fn(body.params), ACTION_TIMEOUT)
+        return await asyncio.wait_for(fn(body.params), meta.timeout or ACTION_TIMEOUT)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except TimeoutError:

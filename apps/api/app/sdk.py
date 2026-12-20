@@ -109,17 +109,18 @@ def current_run() -> RunContext:
 class ActionMeta:
     id: str
     description: str
+    timeout: float = 30.0
 
 
-def action(*, id: str, description: str = "") -> Callable:
+def action(*, id: str, description: str = "", timeout: float = 30.0) -> Callable:
     """Mark `async def fn(params: dict) -> JSON-able` as an action the plugin's UI tab can call.
 
     Exposed as POST /api/v1/plugins/<plugin>/actions/<id> with body {"case_id": int|null, "params": {...}}.
-    Actions must be quick (30 s limit) and must NOT touch targets: anything that sends traffic is a
+    Actions should be quick (default 30 s, `timeout` up to 900 for e.g. downloads) and must NOT touch targets: anything that sends traffic is a
     transform, so it gets the scope check and runs as a job. Raise ValueError for a bad request (-> 400).
     """
     def wrap(fn):
-        fn._action_meta = ActionMeta(id, description)
+        fn._action_meta = ActionMeta(id, description, min(float(timeout), 900.0))
         return fn
     return wrap
 

@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""FAKE recon-cli for tests: same flags/HOME/workspace layout as recon-ng 5.x, canned results, no network."""
+import argparse
+import os
+import sqlite3
+import sys
+
+SCHEMA = {
+    "domains": "domain TEXT, notes TEXT, module TEXT",
+    "hosts": "host TEXT, ip_address TEXT, region TEXT, country TEXT, latitude TEXT, longitude TEXT, notes TEXT, module TEXT",
+    "contacts": "first_name TEXT, middle_name TEXT, last_name TEXT, email TEXT, title TEXT, region TEXT, country TEXT, phone TEXT, notes TEXT, module TEXT",
+    "netblocks": "netblock TEXT, notes TEXT, module TEXT",
+    "ports": "ip_address TEXT, host TEXT, port TEXT, protocol TEXT, banner TEXT, notes TEXT, module TEXT",
+    "profiles": "username TEXT, resource TEXT, url TEXT, category TEXT, notes TEXT, module TEXT",
+    "companies": "company TEXT, description TEXT, notes TEXT, module TEXT",
+}
+MARKET = ["recon/domains-hosts/hackertarget", "recon/domains-contacts/whois_pocs", "recon/hosts-hosts/resolve",
+          "recon/domains-hosts/shodan_hostname"]
+
+p = argparse.ArgumentParser()
+p.add_argument("-w"); p.add_argument("-m"); p.add_argument("-x", action="store_true")
+p.add_argument("-C", action="append", default=[]); p.add_argument("-o", action="append", default=[])
+p.add_argument("--no-version", action="store_true"); p.add_argument("--no-analytics", action="store_true")
+a = p.parse_args()
+
+home = os.path.join(os.path.expanduser("~"), ".recon-ng")
+os.makedirs(home, exist_ok=True)
+inst_file = os.path.join(home, "installed.txt")
+installed = set(open(inst_file).read().split()) if os.path.exists(inst_file) else set()
+
+for cmd in a.C:
+    parts = cmd.split()
+    if parts[:2] == ["marketplace", "refresh"]:
+        print("\x1b[1;34m[*]\x1b[0m Marketplace index refreshed.")
+    elif parts[:2] == ["marketplace", "search"]:
+        print("  +----------------------------------------------------------+")
+        print("  | Path | Version | Status | Updated | D | K |")
+        for m in MARKET:
+            print(f"  | {m} | 1.0 | {'installed' if m in installed else 'not installed'} | 2020-01-01 |   | {'*' if 'shodan' in m else ' '} |")
+    elif parts[:2] == ["marketplace", "install"] and parts[2] in MARKET:
+        installed.add(parts[2]); print(f"[*] Module installed: {parts[2]}")
+    elif parts[:2] == ["marketplace", "remove"] and parts[2] in installed:
+        installed.discard(parts[2]); print(f"[*] Module removed: {parts[2]}")
+    else:
+        print("[!] Invalid module name."); sys.exit(0)
+open(inst_file, "w").write("\n".join(sorted(installed)))
+
+if a.m and a.x:
+    if a.m not in installed:
+        print("\x1b[31m[!] Invalid module name.\x1b[0m"); sys.exit(0)
+    opts = dict(o.split("=", 1) for o in a.o)
+    src = opts["SOURCE"]
+    values = open(src).read().split() if os.path.exists(src) else [src]
+    ws = os.path.join(home, "workspaces", a.w); os.makedirs(ws, exist_ok=True)
+    db = sqlite3.connect(os.path.join(ws, "data.db"))
+    for t, cols in SCHEMA.items():
+        db.execute(f"CREATE TABLE IF NOT EXISTS {t} ({cols})")
+    keys = sqlite3.connect(os.path.join(home, "keys.db")).execute("SELECT name FROM keys").fetchall()
+    print(f"[*] keys available: {len(keys)}")
+    for v in values:
+        print(f"\x1b[1;34m[*]\x1b[0m {v.upper()}")
+        if a.m.endswith("hackertarget"):
+            db.execute("INSERT INTO hosts (host, ip_address, module) VALUES (?, ?, 'hackertarget')", (f"www.{v}", "192.0.2.10"))
+            db.execute("INSERT INTO hosts (host, ip_address, module) VALUES (?, ?, 'hackertarget')", (f"mail.{v}", None))
+        elif a.m.endswith("whois_pocs"):
+            db.execute("INSERT INTO contacts (first_name, last_name, email, title) VALUES ('Ada', 'Lovelace', ?, 'Admin')", (f"ada@{v}",))
+        print("[*] 2 total (2 new) hosts found.", file=sys.stderr)
+    db.commit()
