@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from sqlalchemy import delete, select, update
 
-from . import config, graph
+from . import config, graph, settings
 from .db import SessionLocal
 from .models import Job, JobLog, as_utc, now
 from .sdk import _RUN, EdgeOut, EntityOut, InputEntity, LogLine, RunContext
@@ -38,6 +38,7 @@ class _Live:
     pending: list[Line] = field(default_factory=list)  # emitted, not yet written to the DB
     last_flush: float = field(default_factory=time.monotonic)
     subscribers: set[asyncio.Queue] = field(default_factory=set)
+    secrets: list[str] = field(default_factory=list)  # the plugin's secret values, masked in output
 
 
 def sweep_orphans() -> int:
@@ -115,7 +116,7 @@ class JobManager:
                       params={"entity_ids": entity_ids, "options": options})
             db.add(job)
             db.commit()
-        live = _Live(case_id=case_id)
+        live = _Live(case_id=case_id, secrets=[v for v in settings.secret_values(target.partition(".")[0]) if len(v) >= 4])
         self._live[job.id] = live
         live.task = asyncio.create_task(self._run_transform(job.id, target, fn, inputs, options,
                                                             timeout or config.TRANSFORM_TIMEOUT))
@@ -201,6 +202,8 @@ class JobManager:
         if live.seq == MAX_LINES:
             stream, text = "info", f"output truncated after {MAX_LINES} lines"
         live.seq += 1
+        for secret in live.secrets:
+            text = text.replace(secret, "••••")
         line = {"seq": live.seq, "ts": now().isoformat(), "stream": stream, "text": text[:MAX_LINE_CHARS]}
         live.pending.append(line)
         for q in live.subscribers:
@@ -222,6 +225,8 @@ class JobManager:
     def _finish(self, job_id: int, status: str, result: dict, error: str) -> None:
         if job_id not in self._live:
             return
+        for secret in self._live[job_id].secrets:
+            error = error.replace(secret, "••••")
         self._emit(job_id, "info", f"{status}" + (f": {error}" if error else ""))
         self._flush(job_id)
         _set(job_id, status=status, result=result, error=error, finished_at=now())

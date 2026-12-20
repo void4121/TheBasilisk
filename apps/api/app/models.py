@@ -95,3 +95,13 @@ class UserSession(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PluginSetting(Base):
+    """Non-secret plugin configuration (secrets live in data/secrets.json, see app/settings.py)."""
+    __tablename__ = "plugin_settings"
+    __table_args__ = (UniqueConstraint("plugin_id", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plugin_id: Mapped[str] = mapped_column(String(64), index=True)
+    key: Mapped[str] = mapped_column(String(64))
+    value: Mapped[dict] = mapped_column(JSON)  # {"v": <value>} so any JSON type fits

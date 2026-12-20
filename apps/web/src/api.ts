@@ -15,7 +15,12 @@ export const isFinal = (s: JobStatus) => s === "succeeded" || s === "failed" || 
 export interface PluginTabInfo { id: string; title: string; component: string; placement: "case" | "global" }
 export interface PluginInfo {
   id: string; name: string; version: string; description: string; error: string | null;
-  transforms: TransformInfo[]; tabs: PluginTabInfo[]; actions: { id: string; description: string }[];
+  transforms: TransformInfo[]; tabs: PluginTabInfo[]; actions: { id: string; description: string }[]; has_settings: boolean;
+}
+export type SettingValue = string | number | boolean | null;
+export interface PluginSetting {
+  key: string; label: string; type: "string" | "secret" | "bool" | "int" | "choice"; help: string;
+  default: SettingValue; choices?: string[]; value: SettingValue; is_set: boolean | null;
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -41,6 +46,9 @@ export const api = {
   addEntity: (id: number, type: string, value: string) => req<Node>(`/cases/${id}/entities`, post({ type, value })),
   deleteEntity: (id: number, eid: number) => req(`/cases/${id}/entities/${eid}`, { method: "DELETE" }),
   plugins: () => req<PluginInfo[]>("/plugins"),
+  pluginSettings: (id: string) => req<PluginSetting[]>(`/plugins/${id}/settings`),
+  savePluginSettings: (id: string, values: Record<string, SettingValue>) =>
+    req<PluginSetting[]>(`/plugins/${id}/settings`, { method: "PUT", body: JSON.stringify({ values }) }),
   run: (id: number, transform: string, entity_ids: number[]) =>
     req<{ entities_emitted: number; edges_emitted: number }>(`/cases/${id}/transforms/run`, post({ transform, entity_ids })),
   startJob: (id: number, transform: string, entity_ids: number[], options: Record<string, unknown> = {}) =>

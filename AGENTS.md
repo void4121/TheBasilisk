@@ -19,7 +19,8 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | add a core API route                 | `apps/api/app/routes/`                            |
 | change how jobs run / stream         | `apps/api/app/jobs.py` + `routes/jobs.py` (ADR 0001) |
 | change the app shell / graph         | `apps/web/src/` (`components/GraphView.tsx` = only file that imports cytoscape) |
-| store plugin-private data/raw output | `data/plugins/<id>/` (never in core tables)       |
+| store plugin-private data/raw output | `data/plugins/<id>/` via `app.sdk.plugin_data_dir` (never in core tables) |
+| give a plugin options / API keys     | manifest `settings:` + `app.sdk.get_setting/get_secret` (ADR 0006) |
 | record a design decision             | `docs/adr/NNNN-title.md`                          |
 
 ## Golden rules

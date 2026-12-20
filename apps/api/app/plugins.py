@@ -15,6 +15,7 @@ import yaml
 
 from . import config
 from .sdk import ActionMeta, TransformMeta
+from .settings import parse_settings
 
 SCHEMA_VERSION = 1
 PLUGIN_ID = re.compile(r"^[a-z0-9_]{1,64}$")
@@ -33,7 +34,7 @@ class LoadedPlugin:
     transforms: dict[str, tuple[TransformMeta, Any]] = field(default_factory=dict)
     actions: dict[str, tuple[ActionMeta, Any]] = field(default_factory=dict)
     tabs: list[dict[str, str]] = field(default_factory=list)
-    settings: list[dict[str, Any]] = field(default_factory=list)  # parsed by app.settings (phase 6)
+    settings: list[dict[str, Any]] = field(default_factory=list)  # validated by app.settings.parse_settings
     module: types.ModuleType | None = None
 
 
@@ -85,7 +86,7 @@ def _load_one(manifest) -> LoadedPlugin:
             raise ValueError("id must be 1-64 chars of a-z, 0-9, _")
         plugin = LoadedPlugin(meta["id"], meta["name"], str(meta["version"]), meta.get("description", ""))
         plugin.tabs = parse_tabs(meta.get("ui"))
-        plugin.settings = meta.get("settings") or []
+        plugin.settings = parse_settings(meta.get("settings"))
     except Exception as exc:
         return LoadedPlugin(folder.name, folder.name, "?", "", error=f"bad manifest: {exc}")
     try:

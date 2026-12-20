@@ -124,6 +124,35 @@ def action(*, id: str, description: str = "") -> Callable:
     return wrap
 
 
+def _setting_spec(key: str, want_secret: bool) -> tuple[str, dict[str, Any]]:
+    from .plugins import REGISTRY  # lazy: plugins.py imports this module
+    pid = current_run().plugin_id
+    plugin = REGISTRY.get(pid)
+    spec = next((s for s in (plugin.settings if plugin else []) if s["key"] == key), None)
+    if spec is None:
+        raise KeyError(f"plugin {pid} declares no setting {key!r} in plugin.yaml")
+    if (spec["type"] == "secret") != want_secret:
+        raise KeyError(f"{key!r}: use {'get_secret' if spec['type'] == 'secret' else 'get_setting'}()")
+    return pid, spec
+
+
+def get_setting(key: str) -> Any:
+    """Value of one of the calling plugin's own (non-secret) settings; the manifest default if unset."""
+    from . import settings
+    pid, spec = _setting_spec(key, want_secret=False)
+    return settings.effective(pid, [spec])[key]
+
+
+def get_secret(key: str) -> str | None:
+    """Value of one of the calling plugin's own secrets (API keys...), or None if not set.
+
+    Never log it yourself; job output is masked, but only for exact matches.
+    """
+    from . import settings
+    pid, _ = _setting_spec(key, want_secret=True)
+    return settings.get_secret(pid, key)
+
+
 _PLUGIN_ID = re.compile(r"^[a-z0-9_]{1,64}$")
 
 
@@ -140,4 +169,4 @@ def plugin_data_dir(plugin_id: str) -> Path:
 from .process import Process, ProcessError, run_process  # noqa: E402
 
 __all__ = ["InputEntity", "EntityOut", "EdgeOut", "LogLine", "TransformMeta", "transform", "ActionMeta", "action",
-           "RunContext", "current_run", "plugin_data_dir", "run_process", "Process", "ProcessError"]
+           "RunContext", "current_run", "get_setting", "get_secret", "plugin_data_dir", "run_process", "Process", "ProcessError"]

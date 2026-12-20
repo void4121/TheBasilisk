@@ -1,8 +1,11 @@
 // Lists installed plugins, their transforms, tabs and load errors.
+import { useState } from "react";
 import type { PluginInfo } from "../api";
-import { card } from "../ui";
+import { btn, card } from "../ui";
+import PluginSettings from "./PluginSettings";
 
 export default function PluginsPage({ plugins }: { plugins: PluginInfo[] }) {
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="space-y-4 overflow-auto p-6">
       <h1 className="text-xl font-semibold">Plugins</h1>
@@ -19,6 +22,8 @@ export default function PluginsPage({ plugins }: { plugins: PluginInfo[] }) {
                 <div className="text-zinc-500">{t.description} ({t.input_types.join(", ")} → {t.output_types.join(", ") || "—"})</div></li>
             ))}
           </ul>
+          {p.has_settings && !p.error && <button className={`${btn} mt-3`} onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? "Hide settings" : "Settings"}</button>}
+          {open === p.id && <PluginSettings pluginId={p.id} />}
         </div>
       ))}
     </div>

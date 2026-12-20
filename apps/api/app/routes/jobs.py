@@ -58,7 +58,7 @@ async def cancel_job(job_id: int, db: Session = Depends(get_session)):
 
 def _sse(event: str, data: dict, event_id: int | None = None) -> str:
     head = f"id: {event_id}\n" if event_id is not None else ""
-    return f"{head}event: {event}\ndata: {json.dumps(data)}\n\n"
+    return f"{head}event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
 async def _events(job_id: int, after: int) -> AsyncIterator[str]:
@@ -93,5 +93,5 @@ def stream_job(job_id: int, after: int = Query(0, ge=0), last_event_id: int | No
     """
     _job(db, job_id)
     start = max(after, last_event_id or 0)
-    return StreamingResponse(_events(job_id, start), media_type="text/event-stream",
+    return StreamingResponse(_events(job_id, start), media_type="text/event-stream; charset=utf-8",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

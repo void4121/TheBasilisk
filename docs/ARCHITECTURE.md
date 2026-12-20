@@ -34,3 +34,5 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   SQLite runs with foreign keys ON and WAL. Finished jobs older than `OSINT_JOB_RETENTION_DAYS` (90; 0 = forever) are pruned.
 - **Auth** (ADR 0005): local accounts (scrypt), HttpOnly SameSite=Strict session cookie, middleware on every `/api/`
   route, first-run setup screen, login throttling, Origin check, `make reset-password`. Still binds to 127.0.0.1.
+- **Plugin settings & secrets** (ADR 0006): declared in `plugin.yaml` `settings:`; values in `plugin_settings`, secrets in
+  `data/secrets.json` (0600, never returned by the API, masked in job output); read with `get_setting` / `get_secret`.

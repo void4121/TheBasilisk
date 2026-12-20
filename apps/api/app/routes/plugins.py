@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import config
+from .. import config, settings
 from ..db import get_session
 from ..models import Case
 from ..plugins import REGISTRY, LoadedPlugin, find_action
@@ -22,7 +22,8 @@ class ActionIn(BaseModel):
 
 def plugin_info(p: LoadedPlugin) -> dict:
     return {"id": p.id, "name": p.name, "version": p.version, "description": p.description, "error": p.error,
-            "tabs": p.tabs, "actions": [{"id": m.id, "description": m.description} for m, _ in p.actions.values()],
+            "tabs": p.tabs, "has_settings": bool(p.settings),
+            "actions": [{"id": m.id, "description": m.description} for m, _ in p.actions.values()],
             "transforms": [{"id": f"{p.id}.{m.id}", "name": m.name, "description": m.description,
                             "input_types": m.input_types, "output_types": m.output_types, "passive": m.passive,
                             "timeout": m.timeout or config.TRANSFORM_TIMEOUT} for m, _ in p.transforms.values()]}
@@ -53,3 +54,48 @@ async def run_action(plugin_id: str, action_id: str, body: ActionIn, db: Session
         raise HTTPException(502, f"plugin action failed: {type(exc).__name__}: {exc}")
     finally:
         _RUN.reset(token)
+
+
+class SettingsIn(BaseModel):
+    values: dict  # key -> value; for secrets: a string sets it, null deletes it
+
+
+def _plugin(plugin_id: str) -> LoadedPlugin:
+    p = REGISTRY.get(plugin_id)
+    if p is None:
+        raise HTTPException(404, "unknown plugin")
+    return p
+
+
+def _settings_view(p: LoadedPlugin) -> list[dict]:
+    values, secrets_set = settings.effective(p.id, p.settings), settings.secret_keys_set(p.id)
+    return [{**spec, "value": None if spec["type"] == "secret" else values[spec["key"]],
+             "is_set": spec["key"] in secrets_set if spec["type"] == "secret" else None} for spec in p.settings]
+
+
+@router.get("/plugins/{plugin_id}/settings")
+def get_settings(plugin_id: str):
+    """The plugin's declared settings with current values. Secret values are never returned, only `is_set`."""
+    return _settings_view(_plugin(plugin_id))
+
+
+@router.put("/plugins/{plugin_id}/settings")
+def put_settings(plugin_id: str, body: SettingsIn):
+    """Update some settings. Unknown keys or bad values -> 400 and nothing is changed."""
+    p = _plugin(plugin_id)
+    specs = {s["key"]: s for s in p.settings}
+    clean: dict = {}
+    for key, value in body.values.items():
+        spec = specs.get(key)
+        if spec is None:
+            raise HTTPException(400, f"unknown setting {key!r}")
+        try:
+            clean[key] = None if value is None else settings.coerce(spec, value)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+    for key, value in clean.items():
+        if specs[key]["type"] == "secret":
+            settings.set_secret(p.id, key, value or None)
+        else:
+            settings.set_value(p.id, key, value)
+    return _settings_view(p)
