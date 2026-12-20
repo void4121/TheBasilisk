@@ -2,12 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import graph
+from .. import graph, jobs
 from ..db import get_session
-from ..models import Case, Edge, Entity
-from ..plugins import find_transform, run_transform
+from ..models import Case, Edge, Entity, Job
+from ..plugins import find_transform
 from ..schemas import CaseIn, CaseOut, EntityIn, RunIn
-from ..sdk import EdgeOut, EntityOut, InputEntity
+from ..sdk import InputEntity
 
 router = APIRouter(prefix="/api/v1/cases", tags=["cases"])
 
@@ -73,8 +73,11 @@ def delete_entity(case_id: int, entity_id: int, db: Session = Depends(get_sessio
     return {"deleted": entity_id}
 
 
-@router.post("/{case_id}/transforms/run")
-async def run(case_id: int, body: RunIn, db: Session = Depends(get_session)):
+def start_transform_job(db: Session, case_id: int, body: RunIn) -> Job:
+    """Validate a transform run (incl. the scope check for active transforms) and start it as a job.
+
+    This is the ONLY way transforms are started; both the sync run endpoint and /jobs call it.
+    """
     case = _case(db, case_id)
     found = find_transform(body.transform)
     if not found:
@@ -88,22 +91,16 @@ async def run(case_id: int, body: RunIn, db: Session = Depends(get_session)):
         bad = [e.value for e in ents if not graph.in_scope(case.scope, e.type, e.value)]
         if bad:
             raise HTTPException(403, f"out of scope for active transform: {', '.join(bad)}")
-    try:
-        results = await run_transform(fn, [InputEntity(e.type, e.value, e.attrs) for e in ents], body.options)
-    except TimeoutError:
+    inputs = [InputEntity(e.type, e.value, e.attrs) for e in ents]
+    return jobs.manager.submit_transform(case_id, body.transform, fn, inputs, [e.id for e in ents], body.options)
+
+
+@router.post("/{case_id}/transforms/run")
+async def run(case_id: int, body: RunIn, db: Session = Depends(get_session)):
+    """Run a transform and wait for it. Kept for simple clients; it is recorded as a job too."""
+    job = await jobs.manager.wait(start_transform_job(db, case_id, body).id)
+    if job.status == "succeeded":
+        return job.result
+    if job.error.startswith(jobs.TIMEOUT_PREFIX):
         raise HTTPException(504, "transform timed out")
-    except Exception as exc:  # plugin errors must not crash the API
-        raise HTTPException(502, f"transform failed: {exc}")
-    src = f"transform:{body.transform}"
-    made_e = made_edges = 0
-    for r in results:
-        if isinstance(r, EntityOut):
-            graph.upsert_entity(db, case_id, r.type, r.value, r.label, r.attrs, src)
-            made_e += 1
-        elif isinstance(r, EdgeOut):
-            a = graph.upsert_entity(db, case_id, r.source_type, r.source_value, source=src)
-            b = graph.upsert_entity(db, case_id, r.target_type, r.target_value, source=src)
-            graph.upsert_edge(db, case_id, a.id, b.id, r.type, src)
-            made_edges += 1
-    db.commit()
-    return {"entities_emitted": made_e, "edges_emitted": made_edges}
+    raise HTTPException(502, f"transform failed: {job.error}")

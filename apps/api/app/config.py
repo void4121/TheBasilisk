@@ -8,3 +8,4 @@ PLUGINS_DIR = Path(os.environ.get("OSINT_PLUGINS_DIR", ROOT / "plugins"))
 WEB_DIST = ROOT / "apps" / "web" / "dist"
 DB_URL = os.environ.get("OSINT_DB_URL", f"sqlite:///{DATA_DIR / 'osint.db'}")
 TRANSFORM_TIMEOUT = int(os.environ.get("OSINT_TRANSFORM_TIMEOUT", "60"))
+MAX_JOBS = int(os.environ.get("OSINT_MAX_JOBS", "2"))  # jobs running at once; the rest wait queued

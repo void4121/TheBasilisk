@@ -3,6 +3,8 @@ PLUGIN SDK - the ONLY module plugins may import from the core.
 
 A plugin exposes transforms: async generators that take input entities and yield
 EntityOut / EdgeOut objects. The core persists them and records provenance.
+Transforms may also yield LogLine objects: progress/output text that is streamed live to the
+UI and stored in the job's history, but never turned into graph data.
 
     from app.sdk import transform, InputEntity, EntityOut, EdgeOut
 
@@ -40,6 +42,13 @@ class EdgeOut:
     target_type: str
     target_value: str
     type: str
+
+
+@dataclass
+class LogLine:
+    """Human-readable output from a transform. `stream` is "stdout" or "stderr"."""
+    text: str
+    stream: str = "stdout"
 
 
 @dataclass

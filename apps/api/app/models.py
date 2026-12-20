@@ -11,6 +11,11 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def as_utc(dt: datetime | None) -> datetime | None:
+    """SQLite returns naive datetimes; every timestamp we store is UTC, so say so."""
+    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
+
+
 class Case(Base):
     __tablename__ = "cases"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -43,3 +48,31 @@ class Edge(Base):
     type: Mapped[str] = mapped_column(String(60))
     source: Mapped[str] = mapped_column(String(200), default="manual")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Job(Base):
+    """One background run (today: a transform). Rows are history; live state lives in app.jobs."""
+    __tablename__ = "jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40), default="transform")
+    target: Mapped[str] = mapped_column(String(200))  # e.g. "dns_basic.domain_to_ip"
+    params: Mapped[dict] = mapped_column(JSON, default=dict)  # entity_ids, options (never secrets)
+    status: Mapped[str] = mapped_column(String(20), default="queued", index=True)
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class JobLog(Base):
+    """Append-only output of a job; `seq` orders lines and is the SSE event id used for replay."""
+    __tablename__ = "job_logs"
+    __table_args__ = (UniqueConstraint("job_id", "seq"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int] = mapped_column()
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    stream: Mapped[str] = mapped_column(String(10))  # info | stdout | stderr | result
+    text: Mapped[str] = mapped_column(Text)

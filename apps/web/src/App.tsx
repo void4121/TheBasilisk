@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, Case, ENTITY_TYPES, Edge, Node, PluginInfo } from "./api";
+import { api, Case, ENTITY_TYPES, Edge, Job, Node, PluginInfo } from "./api";
 import GraphView from "./components/GraphView";
+import JobsPanel from "./components/JobsPanel";
 
 type View = "cases" | "plugins";
 const btn = "rounded-md bg-zinc-800 px-3 py-1.5 text-sm hover:bg-zinc-700 disabled:opacity-40";
@@ -17,6 +18,7 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const [type, setType] = useState("domain");
   const [value, setValue] = useState("");
+  const [focusJob, setFocusJob] = useState<number | null>(null);
 
   const current = cases.find((c) => c.id === caseId) ?? null;
   const fail = (e: unknown) => setMsg(e instanceof Error ? e.message : String(e));
@@ -24,7 +26,7 @@ export default function App() {
   const loadCases = useCallback(() => api.cases().then((c) => { setCases(c); setCaseId((id) => id ?? c[0]?.id ?? null); }).catch(fail), []);
   const loadGraph = useCallback(() => { if (caseId) api.graph(caseId).then(setGraph).catch(fail); }, [caseId]);
   useEffect(() => { loadCases(); api.plugins().then(setPlugins).catch(fail); }, [loadCases]);
-  useEffect(() => { setSelected([]); loadGraph(); }, [loadGraph]);
+  useEffect(() => { setSelected([]); setFocusJob(null); loadGraph(); }, [loadGraph]);
 
   const newCase = async () => {
     const name = prompt("Case name?");
@@ -50,8 +52,11 @@ export default function App() {
   };
   const run = async (tid: string) => {
     if (!caseId) return;
-    setMsg("Running…");
-    try { const r = await api.run(caseId, tid, selected); setMsg(`Done: ${r.entities_emitted} entities, ${r.edges_emitted} edges`); loadGraph(); } catch (e) { fail(e); }
+    try { const j = await api.startJob(caseId, tid, selected); setFocusJob(j.id); setMsg(`Job #${j.id} started`); } catch (e) { fail(e); }
+  };
+  const jobFinished = (j: Job) => {
+    if (j.status === "succeeded") { loadGraph(); setMsg(`Job #${j.id} done: ${j.result.entities_emitted ?? 0} entities, ${j.result.edges_emitted ?? 0} edges`); }
+    else setMsg(`Job #${j.id} ${j.status}${j.error ? `: ${j.error}` : ""}`);
   };
 
   const selNodes = graph.nodes.filter((n) => selected.includes(n.id));
@@ -125,6 +130,7 @@ export default function App() {
                 )}
               </aside>
             </div>
+            {caseId !== null && <JobsPanel caseId={caseId} focusId={focusJob} onFocus={setFocusJob} onFinished={jobFinished} />}
           </>
         )}
       </main>

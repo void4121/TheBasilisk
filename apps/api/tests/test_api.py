@@ -1,7 +1,5 @@
-import os, tempfile
-os.environ["OSINT_DATA_DIR"] = tempfile.mkdtemp()
-from fastapi.testclient import TestClient  # noqa: E402
-from app.main import app  # noqa: E402
+from fastapi.testclient import TestClient
+from app.main import app
 
 
 def test_flow():

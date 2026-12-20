@@ -6,20 +6,24 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .db import init_db
+from .jobs import manager as job_manager
 from .plugins import load_plugins
-from .routes import cases, plugins as plugin_routes
+from .routes import cases, jobs as job_routes, plugins as plugin_routes
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
     load_plugins()
+    job_manager.start()  # also marks jobs orphaned by a previous run as failed
     yield
+    await job_manager.shutdown()
 
 
 app = FastAPI(title="OSINT Platform", version="0.1.0", lifespan=lifespan)
 app.include_router(cases.router)
 app.include_router(plugin_routes.router)
+app.include_router(job_routes.router)
 
 
 @app.get("/api/v1/health")

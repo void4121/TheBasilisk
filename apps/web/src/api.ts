@@ -3,6 +3,15 @@ export interface Case { id: number; name: string; description: string; scope: st
 export interface Node { id: number; type: string; value: string; label: string; source: string }
 export interface Edge { id: number; source: number; target: number; type: string }
 export interface TransformInfo { id: string; name: string; description: string; input_types: string[]; output_types: string[]; passive: boolean }
+export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+export interface Job {
+  id: number; case_id: number; kind: string; target: string;
+  params: { entity_ids?: number[]; options?: Record<string, unknown> };
+  status: JobStatus; result: { entities_emitted?: number; edges_emitted?: number }; error: string;
+  created_at: string; started_at: string | null; finished_at: string | null;
+}
+export interface JobLine { seq: number; ts: string; stream: "info" | "stdout" | "stderr" | "result"; text: string }
+export const isFinal = (s: JobStatus) => s === "succeeded" || s === "failed" || s === "cancelled";
 export interface PluginInfo { id: string; name: string; version: string; description: string; error: string | null; transforms: TransformInfo[] }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -22,6 +31,17 @@ export const api = {
   plugins: () => req<PluginInfo[]>("/plugins"),
   run: (id: number, transform: string, entity_ids: number[]) =>
     req<{ entities_emitted: number; edges_emitted: number }>(`/cases/${id}/transforms/run`, post({ transform, entity_ids })),
+  startJob: (id: number, transform: string, entity_ids: number[]) => req<Job>(`/cases/${id}/jobs`, post({ transform, entity_ids })),
+  jobs: (id: number) => req<Job[]>(`/cases/${id}/jobs`),
+  cancelJob: (jobId: number) => req<Job>(`/jobs/${jobId}/cancel`, { method: "POST" }),
 };
+
+/** Follow a job's output over SSE (replays history first). Returns a function that stops listening. */
+export function streamJob(jobId: number, onLine: (l: JobLine) => void, onDone: (j: Job) => void): () => void {
+  const es = new EventSource(`/api/v1/jobs/${jobId}/stream`);
+  es.addEventListener("log", (e) => onLine(JSON.parse((e as MessageEvent<string>).data) as JobLine));
+  es.addEventListener("status", (e) => { es.close(); onDone(JSON.parse((e as MessageEvent<string>).data) as Job); });
+  return () => es.close();
+}
 
 export const ENTITY_TYPES = ["domain", "host", "ip", "email", "person", "company", "username", "url", "netblock"];

@@ -2,7 +2,7 @@
 import asyncio
 import socket
 
-from app.sdk import EdgeOut, EntityOut, transform
+from app.sdk import EdgeOut, EntityOut, LogLine, transform
 
 
 @transform(id="email_to_domain", name="Email -> Domain", input_types=["email"], output_types=["domain"],
@@ -23,7 +23,8 @@ async def domain_to_ip(inputs, options):
     for e in inputs:
         try:
             infos = await loop.getaddrinfo(e.value, None, type=socket.SOCK_STREAM)
-        except socket.gaierror:
+        except socket.gaierror as exc:
+            yield LogLine(f"{e.value}: no address ({exc.strerror})", "stderr")  # shown live in the Jobs panel
             continue
         for ip in sorted({i[4][0] for i in infos}):
             yield EntityOut("ip", ip)

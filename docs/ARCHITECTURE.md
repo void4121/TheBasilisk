@@ -4,12 +4,19 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
                                                    |
                                       plugin loader (plugins/*/plugin.yaml)
                                                    |
-                                   transforms (async generators) -> EntityOut / EdgeOut
+                       job runner (asyncio tasks) -> transforms (async generators) -> EntityOut / EdgeOut / LogLine
+                                                   |
+                          SSE /api/v1/jobs/{id}/stream  (live + replayed output)
 ```
 - **Core** owns: cases, entities, edges (with `source` provenance), scope checks, plugin loading, API.
 - **Plugins** own: tool integration logic and any private data (`data/plugins/<id>/`).
-- **Transform contract:** `async def fn(inputs: list[InputEntity], options: dict)` yields `EntityOut`/`EdgeOut`.
+- **Transform contract:** `async def fn(inputs: list[InputEntity], options: dict)` yields `EntityOut`/`EdgeOut`
+  (graph data) and optionally `LogLine` (streamed output, never graph data).
   The core dedupes (case, type, normalized value) and stamps `source="transform:<plugin>.<id>"`.
+- **Jobs** (`app/jobs.py`, ADR 0001): every transform run is a persisted job (`jobs`, `job_logs`) running as an
+  asyncio task in the server process; `POST /cases/{id}/jobs` starts one (202), `GET .../jobs` is history,
+  `POST /jobs/{id}/cancel` cancels, `GET /jobs/{id}/stream` streams output over SSE. Graph data is written
+  once, when the job succeeds. Jobs left running by a crash/restart are marked failed at startup.
 - **Active vs passive:** `passive=False` transforms are refused when the target is outside the case scope.
 - **Manifest** `plugin.yaml`: `schema_version: 1`, `id`, `name`, `version`, `description`, `entry`.
 - **API** is versioned under `/api/v1`; OpenAPI at `/docs` when the server runs.

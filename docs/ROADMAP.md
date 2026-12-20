@@ -1,10 +1,12 @@
 # Roadmap and intentional extension points
 Done (Phase 1): core API, SQLite models, plugin loader + reference plugin, scope check on active transforms,
 React shell with case switcher, Cytoscape graph, transform runner, plugin list.
+Done: **Jobs** (ADR 0001) - persisted background jobs, SSE output, cancel, history, Jobs panel in the UI.
 
 Next, in order:
-1. **Plugin UI host** - plugins contribute tabs/panels (manifest `ui:` section; shell renders them). `TODO(owner-idea)`
-2. **Jobs** - persisted background jobs, streamed output (SSE/WebSocket), cancel, history. Needed by nmap and recon-ng.
+1. **`app.sdk.run_process`** - safe streaming subprocess helper (argv list + allowlist, no shell) for nmap/recon-ng;
+   per-transform timeout; job history pruning.
+2. **Plugin UI host** - plugins contribute tabs/panels (manifest `ui:` section; shell renders them). `TODO(owner-idea)`
 3. **Auth** - local accounts (hashed), session/token. Currently relies on 127.0.0.1 binding only. NOT safe to expose.
 4. **recon-ng plugin** - one workspace per case, modules as transforms, keys via secrets store.
 5. **nmap plugin** - visual scan builder, option explanations, presets, XML parsing -> graph, history/diff.

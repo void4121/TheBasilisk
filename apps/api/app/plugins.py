@@ -2,14 +2,13 @@
 
 A broken plugin is recorded with an error and skipped; it never stops the app.
 """
-import asyncio
 import importlib.util
 from dataclasses import dataclass, field
 
 import yaml
 
 from . import config
-from .sdk import EdgeOut, EntityOut, InputEntity, TransformMeta
+from .sdk import TransformMeta
 
 SCHEMA_VERSION = 1
 
@@ -61,10 +60,4 @@ def find_transform(full_id: str):
     return plugin.transforms[tid]
 
 
-async def run_transform(fn, inputs: list[InputEntity], options: dict) -> list:
-    async def collect():
-        return [item async for item in fn(inputs, options)]
-    return await asyncio.wait_for(collect(), timeout=config.TRANSFORM_TIMEOUT)
-
-
-__all__ = ["REGISTRY", "load_plugins", "find_transform", "run_transform", "EntityOut", "EdgeOut"]
+__all__ = ["REGISTRY", "load_plugins", "find_transform"]
