@@ -10,3 +10,6 @@ DB_URL = os.environ.get("OSINT_DB_URL", f"sqlite:///{DATA_DIR / 'osint.db'}")
 TRANSFORM_TIMEOUT = int(os.environ.get("OSINT_TRANSFORM_TIMEOUT", "60"))
 MAX_JOBS = int(os.environ.get("OSINT_MAX_JOBS", "2"))  # jobs running at once; the rest wait queued
 JOB_RETENTION_DAYS = int(os.environ.get("OSINT_JOB_RETENTION_DAYS", "90"))  # 0 = keep job history forever
+AUTH_DISABLED = os.environ.get("OSINT_AUTH_DISABLED", "") == "1"  # only for tests/dev; never when exposed
+COOKIE_SECURE = os.environ.get("OSINT_COOKIE_SECURE", "") == "1"  # set to 1 behind HTTPS
+SESSION_DAYS = int(os.environ.get("OSINT_SESSION_DAYS", "14"))

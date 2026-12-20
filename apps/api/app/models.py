@@ -76,3 +76,22 @@ class JobLog(Base):
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     stream: Mapped[str] = mapped_column(String(10))  # info | stdout | stderr | result
     text: Mapped[str] = mapped_column(Text)
+
+
+class User(Base):
+    """Local account. Single-user installs have exactly one."""
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(300))  # scrypt$..., see app/auth.py
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class UserSession(Base):
+    """Login session. Only the SHA-256 of the cookie token is stored."""
+    __tablename__ = "sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

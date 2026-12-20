@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { api, Case, ENTITY_TYPES, Edge, Job, Node, PluginInfo } from "./api";
 import GraphView from "./components/GraphView";
 import JobsPanel from "./components/JobsPanel";
+import AccountPage from "./components/AccountPage";
 import PluginsPage from "./components/PluginsPage";
 import PluginTab from "./plugin-ui/PluginTab";
 import { btn, input, primary } from "./ui";
 
-type View = "cases" | "plugins" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+type View = "cases" | "plugins" | "account" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
 
 export default function App() {
   const [view, setView] = useState<View>("cases");
@@ -72,14 +73,14 @@ export default function App() {
     <div className="flex h-full">
       <nav className="flex w-52 flex-col gap-1 border-r border-zinc-800 bg-zinc-900/60 p-3">
         <div className="mb-3 text-lg font-semibold tracking-tight">OSINT Platform</div>
-        {([["cases", "Cases"], ["plugins", "Plugins"], ...pluginTabs.map((t) => [t.view, t.title])] as [View, string][]).map(([v, title]) => (
+        {([["cases", "Cases"], ["plugins", "Plugins"], ...pluginTabs.map((t) => [t.view, t.title]), ["account", "Account"]] as [View, string][]).map(([v, title]) => (
           <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-2 text-left text-sm ${view === v ? "bg-sky-600/20 text-sky-300" : "text-zinc-400 hover:bg-zinc-800"}`}>{title}</button>
         ))}
         <div className="mt-auto text-xs text-zinc-600">v0.1 · Phase 1</div>
       </nav>
 
       <main className="flex min-w-0 flex-1 flex-col">
-        {view === "plugins" ? <PluginsPage plugins={plugins} /> : activeTab ? (
+        {view === "plugins" ? <PluginsPage plugins={plugins} /> : view === "account" ? <AccountPage /> : activeTab ? (
           <div className="min-h-0 flex-1 overflow-auto">
             {activeTab.placement === "case" && !current ? <p className="p-6 text-zinc-500">Select or create a case on the Cases page first.</p> : (
               <PluginTab key={activeTab.view} component={activeTab.component} pluginId={activeTab.pluginId} caseId={caseId}

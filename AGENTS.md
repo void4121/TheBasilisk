@@ -29,11 +29,13 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 3. Active transforms (`passive=False`) must stay behind the scope check in `routes/cases.py`
    (`start_transform_job`: the only way a transform or job is started).
 4. A broken plugin must not break the app (see `plugins.py`). Keep it that way.
-5. Secrets are never logged or returned by the API.
+5. Secrets (passwords, API keys, session tokens) are never logged or returned by the API.
+   Every `/api/` route requires a login (ADR 0005); only add to `routes/auth.py:PUBLIC` with a good reason.
 6. Keep files small and single-purpose; type everything; docstring public functions.
 7. Change a contract (sdk, manifest schema, API) => update docs + tests + add an ADR in the same change.
 
 ## Commands
-`make setup` | `make dev-api` + `make dev-web` | `make build && make run` | `make test`
+`make setup` | `make dev-api` + `make dev-web` | `make build && make run` | `make test` |
+`make migration m="..."` | `make reset-password u=NAME`
 
 ## Status and open seams: see docs/ROADMAP.md

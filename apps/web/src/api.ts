@@ -20,12 +20,20 @@ export interface PluginInfo {
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api/v1${path}`, { headers: { "Content-Type": "application/json" }, ...init });
+  if (r.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED)); // AuthGate shows the login page
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? r.statusText);
   return r.json();
 }
+export const UNAUTHORIZED = "osint:unauthorized";
+export interface AuthStatus { auth_disabled: boolean; setup_required: boolean; user: { username: string } | null }
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
+  authStatus: () => req<AuthStatus>("/auth/status"),
+  setup: (username: string, password: string) => req<{ username: string }>("/auth/setup", post({ username, password })),
+  login: (username: string, password: string) => req<{ username: string }>("/auth/login", post({ username, password })),
+  logout: () => req<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  changePassword: (current_password: string, new_password: string) => req<{ ok: boolean }>("/auth/password", post({ current_password, new_password })),
   cases: () => req<Case[]>("/cases"),
   createCase: (c: Omit<Case, "id">) => req<Case>("/cases", post(c)),
   updateCase: (id: number, c: Omit<Case, "id">) => req<Case>(`/cases/${id}`, { method: "PUT", body: JSON.stringify(c) }),

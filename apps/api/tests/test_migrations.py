@@ -25,13 +25,19 @@ def test_legacy_create_all_database_is_stamped_and_upgraded():
         "from app.db import Base, engine, init_db\n"
         "from app import models\n"
         "from sqlalchemy import text\n"
-        "Base.metadata.create_all(engine)\n"            # what Phase 1 did
+        "legacy = [Base.metadata.tables[t] for t in ('cases', 'entities', 'edges', 'jobs', 'job_logs')]\n"
+        "Base.metadata.create_all(engine, tables=legacy)\n"   # what create_all() produced before migrations
         "init_db(); init_db()\n"                          # must be idempotent
         "with engine.connect() as c: print(c.execute(text('select version_num from alembic_version')).scalar())\n"
     )
     env = {**os.environ, "OSINT_DATA_DIR": tempfile.mkdtemp(), "PYTHONPATH": "."}
     out = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=True)
-    assert out.stdout.strip() != ""
+    from alembic.script import ScriptDirectory
+    from alembic.config import Config
+    from app.db import MIGRATIONS_DIR
+    cfg = Config()
+    cfg.set_main_option("script_location", str(MIGRATIONS_DIR))
+    assert out.stdout.strip() == ScriptDirectory.from_config(cfg).get_current_head()
 
 
 def test_prune_old_jobs_keeps_recent_and_unfinished():

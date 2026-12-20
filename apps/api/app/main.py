@@ -8,7 +8,7 @@ from . import config
 from .db import init_db
 from .jobs import manager as job_manager
 from .plugins import load_plugins
-from .routes import cases, jobs as job_routes, plugins as plugin_routes
+from .routes import auth as auth_routes, cases, jobs as job_routes, plugins as plugin_routes
 
 
 @asynccontextmanager
@@ -21,6 +21,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="OSINT Platform", version="0.1.0", lifespan=lifespan)
+app.middleware("http")(auth_routes.auth_middleware)  # every /api route needs a session (ADR 0005)
+app.include_router(auth_routes.router)
 app.include_router(cases.router)
 app.include_router(plugin_routes.router)
 app.include_router(job_routes.router)

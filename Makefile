@@ -1,6 +1,6 @@
 # Native workflow for Kali (no Docker needed). Run `make help`.
 API=apps/api
-.PHONY: help setup dev-api dev-web build run test migration
+.PHONY: help setup dev-api dev-web build run test migration reset-password
 help:        ## show targets
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ -/'
 setup:       ## create venv + install backend and frontend deps
@@ -17,5 +17,8 @@ run:         ## production-style: one process serves API + built UI on :8000
 test:        ## backend tests
 	cd $(API) && PYTHONPATH=. ../../.venv/bin/python -m pytest -q
 migration:   ## create a DB migration from model changes: make migration m="add notes table"
-	cd $(API) && PYTHONPATH=. ../../.venv/bin/alembic revision --autogenerate -m "$(m)" \
+	cd $(API) && export OSINT_DATA_DIR=$$(mktemp -d) PYTHONPATH=. && ../../.venv/bin/alembic upgrade head && \
+	  ../../.venv/bin/alembic revision --autogenerate -m "$(m)" \
 	  --rev-id $$(printf %04d $$(( $$(ls migrations/versions/*.py | wc -l) + 1 )))
+reset-password: ## set a new password: make reset-password u=admin
+	cd $(API) && PYTHONPATH=. ../../.venv/bin/python -m app.cli reset-password "$(u)"
