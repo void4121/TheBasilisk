@@ -75,13 +75,17 @@ class TransformMeta:
     output_types: list[str]
     passive: bool  # False = touches the target directly -> scope check + warning in UI
     timeout: float | None = None  # seconds; None = OSINT_TRANSFORM_TIMEOUT
+    needs_options: bool = False  # True = started from the plugin's own tab (with options), hidden in the sidebar
 
 
 def transform(*, id: str, name: str, input_types: list[str], output_types: list[str] | None = None,
-              passive: bool = True, description: str = "", timeout: float | None = None) -> Callable:
-    """Mark an async generator as a transform. `timeout` overrides the default for slow tools."""
+              passive: bool = True, description: str = "", timeout: float | None = None,
+              needs_options: bool = False) -> Callable:
+    """Mark an async generator as a transform. `timeout` overrides the default for slow tools;
+    `needs_options=True` hides it from the generic transform list (your tab starts it with options)."""
     def wrap(fn):
-        fn._transform_meta = TransformMeta(id, name, description, input_types, output_types or [], passive, timeout)
+        fn._transform_meta = TransformMeta(id, name, description, input_types, output_types or [], passive, timeout,
+                                           needs_options)
         return fn
     return wrap
 

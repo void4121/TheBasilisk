@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Case, ENTITY_TYPES, Edge, Job, Node, PluginInfo } from "./api";
-import GraphView from "./components/GraphView";
+import CommandPalette, { Command } from "./components/CommandPalette";
+import GraphToolbar from "./components/GraphToolbar";
+import GraphView, { GraphHandle } from "./components/GraphView";
 import JobsPanel from "./components/JobsPanel";
 import AccountPage from "./components/AccountPage";
 import CaseSidePanel from "./components/CaseSidePanel";
@@ -21,6 +23,9 @@ export default function App() {
   const [type, setType] = useState("domain");
   const [value, setValue] = useState("");
   const [focusJob, setFocusJob] = useState<number | null>(null);
+  const [hiddenTypes, setHiddenTypes] = useState<string[]>([]);
+  const [highlight, setHighlight] = useState<{ nodes: number[]; edges: number[] } | null>(null);
+  const graphRef = useRef<GraphHandle | null>(null);
 
   const current = cases.find((c) => c.id === caseId) ?? null;
   const fail = (e: unknown) => setMsg(e instanceof Error ? e.message : String(e));
@@ -29,7 +34,7 @@ export default function App() {
   const [graphVersion, setGraphVersion] = useState(0); // bumps on every graph reload (timeline refresh)
   const loadGraph = useCallback(() => { if (caseId) api.graph(caseId).then((g) => { setGraph(g); setGraphVersion((v) => v + 1); }).catch(fail); }, [caseId]);
   useEffect(() => { loadCases(); api.plugins().then(setPlugins).catch(fail); }, [loadCases]);
-  useEffect(() => { setSelected([]); setFocusJob(null); loadGraph(); }, [loadGraph]);
+  useEffect(() => { setSelected([]); setFocusJob(null); setHighlight(null); setHiddenTypes([]); loadGraph(); }, [loadGraph]);
 
   const newCase = async () => {
     const name = prompt("Case name?");
@@ -69,16 +74,35 @@ export default function App() {
   const activeTab = pluginTabs.find((t) => t.view === view);
   const selTypes = new Set(selNodes.map((n) => n.type));
   const applicable = plugins.flatMap((p) => p.transforms.map((t) => ({ ...t, plugin: p.name })))
-    .filter((t) => selTypes.size > 0 && [...selTypes].some((x) => t.input_types.includes(x)));
+    .filter((t) => !t.needs_options && selTypes.size > 0 && [...selTypes].some((x) => t.input_types.includes(x)));
+
+  const commands = useMemo<Command[]>(() => {
+    const go = (v: View) => () => setView(v);
+    const list: Command[] = [
+      { id: "v:cases", label: "Go to Cases", run: go("cases") },
+      { id: "v:plugins", label: "Go to Plugins", run: go("plugins") },
+      { id: "v:account", label: "Go to Account", run: go("account") },
+      { id: "c:new", label: "New case", run: newCase },
+      { id: "c:scope", label: "Edit case scope", run: () => { setView("cases"); void editScope(); } },
+      ...pluginTabs.map((t) => ({ id: t.view, label: `Open ${t.title}`, hint: "plugin tab", run: go(t.view) })),
+      ...cases.map((c) => ({ id: `case:${c.id}`, label: `Switch to case: ${c.name}`, hint: "case", run: () => { setCaseId(c.id); setView("cases"); } })),
+      ...graph.nodes.map((n) => ({ id: `n:${n.id}`, label: `Find ${n.value}`, hint: n.type,
+        run: () => { setView("cases"); setSelected([n.id]); setTimeout(() => graphRef.current?.focus(n.id), 50); } })),
+      ...applicable.map((t) => ({ id: `t:${t.id}`, label: `Run ${t.name} on selection`, hint: t.passive ? "passive" : "active", run: () => void run(t.id) })),
+    ];
+    if (caseId !== null) list.push({ id: "r:html", label: "Open printable report", run: () => window.open(api.reportUrl(caseId, "html"), "_blank") });
+    return list;
+  }, [cases, graph.nodes, pluginTabs.length, applicable.length, caseId, selected.join(",")]); // rebuilt when inputs change
 
   return (
     <div className="flex h-full">
+      <CommandPalette commands={commands} />
       <nav className="flex w-52 flex-col gap-1 border-r border-zinc-800 bg-zinc-900/60 p-3">
         <div className="mb-3 text-lg font-semibold tracking-tight">OSINT Platform</div>
         {([["cases", "Cases"], ["plugins", "Plugins"], ...pluginTabs.map((t) => [t.view, t.title]), ["account", "Account"]] as [View, string][]).map(([v, title]) => (
           <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-2 text-left text-sm ${view === v ? "bg-sky-600/20 text-sky-300" : "text-zinc-400 hover:bg-zinc-800"}`}>{title}</button>
         ))}
-        <div className="mt-auto text-xs text-zinc-600">v0.2</div>
+        <div className="mt-auto text-xs text-zinc-600">v0.2 · Ctrl+K commands</div>
       </nav>
 
       <main className="flex min-w-0 flex-1 flex-col">
@@ -105,7 +129,12 @@ export default function App() {
               <span className="ml-auto text-sm text-zinc-400">{msg}</span>
             </header>
             <div className="flex min-h-0 flex-1">
-              <div className="min-w-0 flex-1">{caseId ? <GraphView nodes={graph.nodes} edges={graph.edges} selected={selected} onSelect={setSelected} /> : <p className="p-6 text-zinc-500">Create a case to begin.</p>}</div>
+              <div className="flex min-w-0 flex-1 flex-col">
+                {caseId !== null && <GraphToolbar caseId={caseId} nodes={graph.nodes} selected={selected} graph={graphRef} hiddenTypes={hiddenTypes}
+                  setHiddenTypes={setHiddenTypes} highlight={highlight !== null} setHighlight={setHighlight} say={setMsg} />}
+                <div className="min-h-0 flex-1">{caseId ? <GraphView ref={graphRef} nodes={graph.nodes} edges={graph.edges} selected={selected} onSelect={setSelected}
+                  hiddenTypes={hiddenTypes} highlight={highlight} /> : <p className="p-6 text-zinc-500">Create a case to begin. Tip: Ctrl+K opens the command palette.</p>}</div>
+              </div>
               {caseId !== null && <CaseSidePanel caseId={caseId} selNodes={selNodes} transforms={applicable} onRun={run} onDelete={del} reloadKey={graphVersion} />}
             </div>
             {caseId !== null && <JobsPanel caseId={caseId} focusId={focusJob} onFocus={setFocusJob} onFinished={jobFinished} />}

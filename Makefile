@@ -1,6 +1,6 @@
 # Native workflow for Kali (no Docker needed). Run `make help`.
 API=apps/api
-.PHONY: help setup dev-api dev-web build run test migration reset-password
+.PHONY: help setup dev-api dev-web build run test migration reset-password api-types
 help:        ## show targets
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ -/'
 setup:       ## create venv + install backend and frontend deps
@@ -22,3 +22,6 @@ migration:   ## create a DB migration from model changes: make migration m="add 
 	  --rev-id $$(printf %04d $$(( $$(ls migrations/versions/*.py | wc -l) + 1 )))
 reset-password: ## set a new password: make reset-password u=admin
 	cd $(API) && PYTHONPATH=. ../../.venv/bin/python -m app.cli reset-password "$(u)"
+api-types:   ## regenerate apps/web/openapi.json + src/generated/openapi.ts after API changes
+	OSINT_DATA_DIR=$$(mktemp -d) OSINT_AUTH_DISABLED=1 .venv/bin/python scripts/export_openapi.py
+	cd apps/web && npm run api-types

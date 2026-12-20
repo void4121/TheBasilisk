@@ -41,3 +41,42 @@ class JobOut(BaseModel):
     finished_at: datetime | None
 
     _utc = field_validator("created_at", "started_at", "finished_at")(lambda v: as_utc(v))
+
+
+class NodeOut(BaseModel):
+    id: int
+    type: str
+    value: str
+    label: str
+    attrs: dict
+    source: str
+
+
+class EdgeOut(BaseModel):
+    id: int
+    source: int
+    target: int
+    type: str
+
+
+class GraphOut(BaseModel):
+    nodes: list[NodeOut]
+    edges: list[EdgeOut]
+
+
+class PathOut(BaseModel):
+    found: bool
+    nodes: list[int]
+    edges: list[int]  # edge ids, in order
+
+
+class ViewIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    positions: dict[str, dict[str, float]] = {}  # node id -> {"x", "y"}
+    hidden_types: list[str] = []
+    zoom: float | None = None
+    pan: dict[str, float] | None = None
+
+
+class ViewOut(ViewIn):
+    id: int

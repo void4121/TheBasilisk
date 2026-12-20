@@ -61,3 +61,27 @@ Known gaps / decisions still open:
   then `make setup && make build` (the venv and node_modules do not transfer between machines), then `make run`.
 - Then repeat the click test on Kali (Kali's nmap/Python may differ): new case -> scope `127.0.0.1` -> add ip `127.0.0.1`
   -> select it -> run "Nmap: quick port scan" -> confirm -> watch the Jobs panel; ports appear in the graph.
+
+## Session 3 update (Claude Code, 2026-12-20) - branch `phase2-jobs-and-tools`, phases 3-10 done
+All committed; 71 backend tests pass; strict TS build passes; UI clicked through in headless Firefox
+(cases, palette, side panel tabs, Nmap, recon-ng, Bulk import, Plugins, Account; setup/logout/login).
+- **3 Migrations** (ADR 0003): Alembic in `apps/api/migrations`, applied at startup; old create_all DBs are stamped.
+  `make migration m="..."`. SQLite: foreign keys ON, WAL. Finished jobs pruned after 90 days (`OSINT_JOB_RETENTION_DAYS`).
+- **4 Plugin UI host** (ADR 0004): manifest `ui: tabs:`; `plugins/<id>/frontend/index.tsx` imports only
+  `@osint/plugin-ui`; `@action` endpoints; `current_run()`; plugin backends may span several files.
+- **5 Auth** (ADR 0005): first-run account screen, scrypt, HttpOnly/SameSite=Strict cookie, every /api route
+  protected, login throttling, Origin check, `make reset-password u=NAME`. Still binds to 127.0.0.1.
+- **6 Settings + secrets** (ADR 0006): manifest `settings:`; secrets in `data/secrets.json` (0600), never returned,
+  masked in job output; Plugins page -> Settings.
+- **7 recon-ng** (ADR 0007): workspace `osint_case_<id>`, private HOME under data/plugins/recon_ng/home (setting
+  `home_dir` to share), keys synced into keys.db, marketplace tab, `run_module` + 4 passive presets.
+  ONLY TESTED WITH A FAKE recon-cli (`apps/api/tests/fixtures/fakebin`): verify on Kali.
+- **8 nmap part 2** (ADR 0008): scan builder (allowlisted option catalog with plain-English help, live command
+  preview, root-only options refused unless running as root), presets, per-case history + diff.
+- **9 Case work** (ADR 0009): notes + evidence files (sha256, download-only), timeline, HTML/Markdown report.
+  Audit log dropped by the owner (single user).
+- **10 Polish** (ADR 0010): OpenAPI-generated TS types (`make api-types`, drift test), Ctrl+K palette, saved graph
+  views, path finding, `needs_options` transforms hidden from the sidebar.
+Owner decisions: no GitHub/Copilot; single user; backups by copying the repo/bundle + `data/`.
+Kali checks to do: recon-ng tab (refresh marketplace, install recon/domains-hosts/hackertarget, run on a domain),
+nmap builder scan, login setup. Next ideas: docs/ROADMAP.md "Next".

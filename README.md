@@ -1,11 +1,23 @@
 # OSINT Platform
-Modular, self-hosted OSINT workbench (cases + link-analysis graph + plugin transforms). See `AGENTS.md` and `docs/`.
+Modular, self-hosted OSINT workbench for Kali Linux: cases, a link-analysis graph, and plugins that run
+tools (nmap, recon-ng, ...) as background jobs with live output. See `AGENTS.md` (rules) and `docs/` (design).
 
 ## Quick start (Kali)
 ```
-sudo apt install python3-venv nodejs npm      # Node 18+ needed only to BUILD the UI
+sudo apt install python3-venv nodejs npm      # Node 18+ is needed only to BUILD the UI
 make setup
-make build && make run                        # open http://127.0.0.1:8000
+make build && make run                        # open http://127.0.0.1:8000 and create your account
 ```
 Development: `make dev-api` and `make dev-web` in two terminals (UI on http://127.0.0.1:5173).
-Only use against targets you own or are authorized to assess. Do not expose this app beyond localhost yet (no auth).
+Forgot your password: `make reset-password u=admin`.
+
+## What's inside
+- Cases with scope; entities and relationships in a graph (views, type filter, path finding, Ctrl+K palette).
+- Transforms from plugins run as jobs: live output, cancel, history. Active transforms are refused outside scope.
+- Plugins: `dns_basic` (+ Bulk import tab), `nmap` (presets, scan builder, history/diff), `recon_ng`
+  (workspace per case, marketplace, API keys).
+- Notes and evidence files per case/entity, timeline, printable HTML / Markdown reports.
+- Local login. Data lives in `data/` (DB, `secrets.json`, `evidence/`, plugin files): back that folder up.
+
+Only use against targets you own or are authorised to assess. The app listens on 127.0.0.1 only;
+to reach it from elsewhere put it behind HTTPS and set `OSINT_COOKIE_SECURE=1` (see docs/adr/0005).

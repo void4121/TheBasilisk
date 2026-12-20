@@ -89,3 +89,32 @@ def apply_results(db: Session, case_id: int, results: list, source: str) -> dict
             upsert_edge(db, case_id, a.id, b.id, r.type, source)
             made_edges += 1
     return {"entities_emitted": made_e, "edges_emitted": made_edges}
+
+
+def shortest_path(db: Session, case_id: int, source_id: int, target_id: int,
+                  max_nodes: int = 50_000) -> tuple[list[int], list[int]] | None:
+    """Fewest-hops path between two entities, ignoring edge direction. Returns (node ids, edge ids) or None.
+
+    Plain BFS over the case's edges; a graph database backend could replace this function.
+    """
+    from collections import deque
+    adj: dict[int, list[tuple[int, int]]] = {}
+    for eid, a, b in db.execute(select(Edge.id, Edge.source_id, Edge.target_id).where(Edge.case_id == case_id)):
+        adj.setdefault(a, []).append((b, eid))
+        adj.setdefault(b, []).append((a, eid))
+    prev: dict[int, tuple[int, int] | None] = {source_id: None}
+    queue = deque([source_id])
+    while queue and len(prev) <= max_nodes:
+        node = queue.popleft()
+        if node == target_id:
+            nodes, edges = [node], []
+            while prev[node] is not None:
+                node, eid = prev[node]
+                nodes.append(node)
+                edges.append(eid)
+            return nodes[::-1], edges[::-1]
+        for nxt, eid in adj.get(node, []):
+            if nxt not in prev:
+                prev[nxt] = (node, eid)
+                queue.append(nxt)
+    return None

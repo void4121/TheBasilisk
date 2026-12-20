@@ -67,3 +67,22 @@ def test_timeline_and_reports_escape_everything():
         assert md.headers["content-disposition"].startswith("attachment") and "a\\|b@example.com" in md.text
         assert "## Notes" in md.text and "found it" in md.text
         assert c.get(f"/api/v1/cases/{cid}/report", params={"format": "pdf"}).status_code == 422
+
+
+def test_path_and_saved_views():
+    with TestClient(app) as c:
+        cid, d = _case(c)
+        e = c.post(f"/api/v1/cases/{cid}/entities", json={"type": "email", "value": "x@example.com"}).json()["id"]
+        lone = c.post(f"/api/v1/cases/{cid}/entities", json={"type": "ip", "value": "203.0.113.9"}).json()["id"]
+        c.post(f"/api/v1/cases/{cid}/transforms/run", json={"transform": "dns_basic.email_to_domain", "entity_ids": [e]})
+        p = c.get(f"/api/v1/cases/{cid}/path", params={"source": d, "target": e}).json()
+        assert p["found"] and p["nodes"] == [d, e] and len(p["edges"]) == 1  # direction ignored (edge is email->domain)
+        assert c.get(f"/api/v1/cases/{cid}/path", params={"source": d, "target": lone}).json() == {"found": False, "nodes": [], "edges": []}
+        assert c.get(f"/api/v1/cases/{cid}/path", params={"source": d, "target": 999999}).status_code == 404
+        base = f"/api/v1/cases/{cid}/views"
+        v = c.put(base, json={"name": "overview", "positions": {str(d): {"x": 1, "y": 2}}, "hidden_types": ["port"], "zoom": 1.5}).json()
+        c.put(base, json={"name": "overview", "positions": {}, "hidden_types": []})  # same name overwrites
+        views = c.get(base).json()
+        assert len(views) == 1 and views[0]["id"] == v["id"] and views[0]["hidden_types"] == []
+        c.delete(f"{base}/{v['id']}")
+        assert c.get(base).json() == []

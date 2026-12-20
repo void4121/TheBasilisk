@@ -1,19 +1,25 @@
 # Roadmap and intentional extension points
-Done (Phase 1): core API, SQLite models, plugin loader + reference plugin, scope check on active transforms,
-React shell with case switcher, Cytoscape graph, transform runner, plugin list.
-Done: **Jobs** (ADR 0001) - persisted background jobs, SSE output, cancel, history, Jobs panel in the UI.
 
-Done: **`app.sdk.run_process`**, per-transform timeouts, netblock scope check (ADR 0002).
-Done: **Alembic migrations** + job-history pruning (ADR 0003). **Plugin UI host** + actions (ADR 0004). **Auth** (ADR 0005). **Plugin settings + secrets store** (ADR 0006). **recon-ng plugin** (ADR 0007, fake-tested; verify on Kali). **nmap builder, presets, history/diff** (ADR 0008). **Notes, evidence, timeline, reports** (ADR 0009).
-Done (first cut): **nmap plugin** - quick / service / ping-sweep presets, live output, XML -> ip/host/port entities.
+## Done
+- Phase 1: core API, SQLite models, plugin loader + reference plugin, scope check, React shell, graph, plugin list.
+- Jobs: background runs, live SSE output, cancel, history (ADR 0001).
+- `run_process` safe subprocess helper, per-transform timeouts, netblock scope check, nmap plugin (ADR 0002).
+- Alembic migrations, SQLite pragmas, job-history pruning (ADR 0003).
+- Plugin UI host: plugin tabs, `@action`s, `current_run()`, multi-file plugins (ADR 0004).
+- Local accounts / login / sessions (ADR 0005).
+- Plugin settings + secrets store (ADR 0006).
+- recon-ng plugin: workspace per case, marketplace, keys, module transforms (ADR 0007) - tested with a fake recon-cli.
+- nmap scan builder, presets, per-case history and diff (ADR 0008).
+- Notes, evidence files, timeline, HTML/Markdown reports (ADR 0009). Audit log dropped (single user).
+- Typed API client, command palette, saved graph views, path finding (ADR 0010).
 
-Next, in order:
-1. (done)
-2. (done)
-3. (done)
-4. (done)
-5. (done)
-6. (done; audit log dropped: single user) OpenAPI-generated TS client -> phase 10.
-7. Command palette, saved graph views, path finding, event bus/hooks.
-Seams left open on purpose: alternate graph backend (see `graph.py`), alternate DB (`OSINT_DB_URL`),
-extra entity types (free-form `type` string), auth providers, AI-assist features.
+## Next (suggestions, not agreed yet)
+1. Verify recon-ng against the real tool on Kali; fix any CLI/schema differences in `plugins/recon_ng/backend/`.
+2. More Kali tool plugins (e.g. theHarvester, whois, dnsrecon, subfinder, amass, whatweb) - copy `plugins/nmap`.
+3. Event bus / hooks (plugins react to "entity added", "job finished").
+4. Case delete/archive, import/export of a case (zip of DB rows + evidence).
+5. Response models for the remaining routes (plugins, notes, timeline) so more of the UI is typed from OpenAPI.
+
+## Seams left open on purpose
+Alternate graph backend (`graph.py`, incl. `shortest_path`), alternate DB (`OSINT_DB_URL`), extra entity types
+(free-form `type` string), auth providers (`routes/auth.py`), AI-assist features.

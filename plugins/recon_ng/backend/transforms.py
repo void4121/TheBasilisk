@@ -49,7 +49,7 @@ async def _run_module(inputs, module: str):
 
 
 @transform(id="run_module", name="recon-ng: run a module", input_types=ALL_TYPES, output_types=ALL_TYPES,
-           passive=False, timeout=1800,
+           passive=False, timeout=1800, needs_options=True,
            description="Runs the module picked in the recon-ng tab on the selected entities (always scope-checked, "
                        "because some modules contact the target directly).")
 async def run_module(inputs, options):

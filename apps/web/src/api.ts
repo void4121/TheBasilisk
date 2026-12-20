@@ -1,15 +1,21 @@
-// Thin typed API client. TODO(openapi): replace with a client generated from /openapi.json.
-export interface Case { id: number; name: string; description: string; scope: string }
-export interface Node { id: number; type: string; value: string; label: string; source: string; attrs: Record<string, unknown> }
-export interface Edge { id: number; source: number; target: number; type: string }
-export interface TransformInfo { id: string; name: string; description: string; input_types: string[]; output_types: string[]; passive: boolean; timeout: number }
+// Thin API client. Response types come from the backend's OpenAPI schema (src/generated/openapi.ts,
+// regenerate with `make api-types` after changing a route or schema; a backend test fails if you forget).
+import type { components } from "./generated/openapi";
+
+type S = components["schemas"];
+export type Case = S["CaseOut"];
+export type Node = S["NodeOut"];
+export type Edge = S["EdgeOut"];
+export type GraphViewSaved = S["ViewOut"];
+export type GraphViewIn = S["ViewIn"];
+export type PathResult = S["PathOut"];
+export interface TransformInfo { id: string; name: string; description: string; input_types: string[]; output_types: string[]; passive: boolean; timeout: number; needs_options: boolean }
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
-export interface Job {
-  id: number; case_id: number; kind: string; target: string;
+export type Job = Omit<S["JobOut"], "status" | "result" | "params"> & {
+  status: JobStatus; // the schema only says "string"
   params: { entity_ids?: number[]; options?: Record<string, unknown> };
-  status: JobStatus; result: { entities_emitted?: number; edges_emitted?: number }; error: string;
-  created_at: string; started_at: string | null; finished_at: string | null;
-}
+  result: { entities_emitted?: number; edges_emitted?: number };
+};
 export interface JobLine { seq: number; ts: string; stream: "info" | "stdout" | "stderr" | "result"; text: string }
 export const isFinal = (s: JobStatus) => s === "succeeded" || s === "failed" || s === "cancelled";
 export interface Note { id: number; entity_id: number | null; body: string; created_at: string; updated_at: string }
@@ -58,6 +64,10 @@ export const api = {
   },
   deleteEvidence: (id: number, evId: number) => req(`/cases/${id}/evidence/${evId}`, { method: "DELETE" }),
   evidenceUrl: (id: number, evId: number) => `/api/v1/cases/${id}/evidence/${evId}/download`,
+  views: (id: number) => req<GraphViewSaved[]>(`/cases/${id}/views`),
+  saveView: (id: number, v: GraphViewIn) => req<GraphViewSaved>(`/cases/${id}/views`, { method: "PUT", body: JSON.stringify(v) }),
+  deleteView: (id: number, viewId: number) => req(`/cases/${id}/views/${viewId}`, { method: "DELETE" }),
+  path: (id: number, source: number, target: number) => req<PathResult>(`/cases/${id}/path?source=${source}&target=${target}`),
   timeline: (id: number) => req<TimelineEvent[]>(`/cases/${id}/timeline`),
   reportUrl: (id: number, format: "html" | "md") => `/api/v1/cases/${id}/report?format=${format}`,
   plugins: () => req<PluginInfo[]>("/plugins"),

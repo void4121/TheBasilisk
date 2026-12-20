@@ -1,4 +1,4 @@
-# Architecture (v0.1)
+# Architecture (v0.2)
 ```
 browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQLite (data/osint.db)
                                                    |
@@ -40,3 +40,5 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   keys synced from the secrets store, marketplace in its tab). Both run tools only via `run_process`.
 - **Case work** (ADR 0009): notes and evidence files on cases/entities (`data/evidence/`, always served as downloads),
   computed timeline, HTML/Markdown reports (HTML -> browser print for PDF).
+- **Frontend typing & UX** (ADR 0010): types generated from OpenAPI (`make api-types`), Ctrl+K command palette,
+  saved graph views (`graph_views`), server-side shortest path, `GraphView.tsx` as the only cytoscape importer.

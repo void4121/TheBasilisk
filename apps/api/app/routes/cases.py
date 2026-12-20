@@ -6,7 +6,7 @@ from .. import graph, jobs
 from ..db import get_session
 from ..models import Case, Edge, Entity, Job
 from ..plugins import find_transform
-from ..schemas import CaseIn, CaseOut, EntityIn, RunIn
+from ..schemas import CaseIn, CaseOut, EntityIn, GraphOut, NodeOut, PathOut, RunIn
 from ..sdk import InputEntity
 
 router = APIRouter(prefix="/api/v1/cases", tags=["cases"])
@@ -45,7 +45,7 @@ def update_case(case_id: int, body: CaseIn, db: Session = Depends(get_session)):
     return case
 
 
-@router.get("/{case_id}/graph")
+@router.get("/{case_id}/graph", response_model=GraphOut)
 def get_graph(case_id: int, db: Session = Depends(get_session)):
     _case(db, case_id)
     ents = db.scalars(select(Entity).where(Entity.case_id == case_id)).all()
@@ -54,7 +54,7 @@ def get_graph(case_id: int, db: Session = Depends(get_session)):
             "edges": [{"id": e.id, "source": e.source_id, "target": e.target_id, "type": e.type} for e in edges]}
 
 
-@router.post("/{case_id}/entities")
+@router.post("/{case_id}/entities", response_model=NodeOut)
 def add_entity(case_id: int, body: EntityIn, db: Session = Depends(get_session)):
     _case(db, case_id)
     ent = graph.upsert_entity(db, case_id, body.type, body.value)
@@ -71,6 +71,18 @@ def delete_entity(case_id: int, entity_id: int, db: Session = Depends(get_sessio
     db.delete(ent)
     db.commit()
     return {"deleted": entity_id}
+
+
+@router.get("/{case_id}/path", response_model=PathOut)
+def find_path(case_id: int, source: int, target: int, db: Session = Depends(get_session)):
+    """Shortest path between two entities of the case (edge direction ignored)."""
+    _case(db, case_id)
+    for i in (source, target):
+        e = db.get(Entity, i)
+        if not e or e.case_id != case_id:
+            raise HTTPException(404, "entity not found in this case")
+    found = graph.shortest_path(db, case_id, source, target)
+    return {"found": found is not None, "nodes": found[0] if found else [], "edges": found[1] if found else []}
 
 
 def start_transform_job(db: Session, case_id: int, body: RunIn) -> Job:

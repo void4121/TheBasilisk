@@ -26,7 +26,7 @@ def plugin_info(p: LoadedPlugin) -> dict:
             "actions": [{"id": m.id, "description": m.description} for m, _ in p.actions.values()],
             "transforms": [{"id": f"{p.id}.{m.id}", "name": m.name, "description": m.description,
                             "input_types": m.input_types, "output_types": m.output_types, "passive": m.passive,
-                            "timeout": m.timeout or config.TRANSFORM_TIMEOUT} for m, _ in p.transforms.values()]}
+                            "timeout": m.timeout or config.TRANSFORM_TIMEOUT, "needs_options": m.needs_options} for m, _ in p.transforms.values()]}
 
 
 @router.get("/plugins")

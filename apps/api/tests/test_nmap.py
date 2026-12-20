@@ -112,6 +112,8 @@ def test_custom_scan_history_and_actions():
         case = c.post("/api/v1/cases", json={"name": "builder", "scope": "127.0.0.1"}).json()
         ent = c.post(f"/api/v1/cases/{case['id']}/entities", json={"type": "ip", "value": "127.0.0.1"}).json()
         act = lambda action_id, **p: c.post(f"/api/v1/plugins/nmap/actions/{action_id}", json={"case_id": case["id"], "params": p})
+        info = next(p for p in c.get("/api/v1/plugins").json() if p["id"] == "nmap")
+        assert {t["id"]: t["needs_options"] for t in info["transforms"]}["nmap.custom_scan"] is True
         cat = act("catalog").json()
         assert any(o["id"] == "scan_type" for o in cat["options"]) and "Quick (top 100)" in cat["presets"]
         sel = {"ports": "custom", "custom_ports": "1-1024", "timing": "T4", "no_dns": True}

@@ -78,7 +78,7 @@ ping_sweep = _preset_transform("ping_sweep", "Nmap: ping sweep (who is up)", ["-
 
 
 @transform(id="custom_scan", name="Nmap: custom scan (scan builder)", input_types=TARGET_TYPES,
-           output_types=["ip", "host", "port"], passive=False, timeout=4 * 3600,
+           output_types=["ip", "host", "port"], passive=False, timeout=4 * 3600, needs_options=True,
            description="Runs the options chosen in the Nmap tab's scan builder (options.selection).")
 async def custom_scan(inputs, options):
     selection = options.get("selection")
