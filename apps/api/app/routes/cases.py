@@ -92,7 +92,8 @@ def start_transform_job(db: Session, case_id: int, body: RunIn) -> Job:
         if bad:
             raise HTTPException(403, f"out of scope for active transform: {', '.join(bad)}")
     inputs = [InputEntity(e.type, e.value, e.attrs) for e in ents]
-    return jobs.manager.submit_transform(case_id, body.transform, fn, inputs, [e.id for e in ents], body.options)
+    return jobs.manager.submit_transform(case_id, body.transform, fn, inputs, [e.id for e in ents], body.options,
+                                        meta.timeout)
 
 
 @router.post("/{case_id}/transforms/run")

@@ -18,7 +18,7 @@ Save this file as docs/HANDOFF.md in the osint-platform project. Read AGENTS.md 
 Phase 1 done and tested: core API, models, plugin loader, dns_basic reference plugin, scope check,
 React shell with case switcher, graph, transform runner, plugins page. Backend test: apps/api/tests/test_api.py.
 
-## Next (agreed order)
+## Next (agreed order, as of session 1; see the session 2 update below)
 1. Jobs system: persisted background jobs, streamed output (SSE or WebSocket), cancel, history.
 2. Plugin UI host: plugins contribute tabs/panels via manifest.
 3. Auth (local accounts) before exposing beyond localhost.
@@ -32,3 +32,23 @@ React shell with case switcher, graph, transform runner, plugins page. Backend t
 ## Also produced earlier (not in the repo)
 - recon_gui.py: a Tkinter recon-ng GUI driving recon-ng via pexpect (useful reference for the recon-ng plugin).
 - osint_platform_prompt.txt: the full project brief describing the whole vision.
+
+## Session 2 update (Claude Code, 2026-12-20) - branch `phase2-jobs-and-tools`
+Done, tested (31 backend tests, strict TS build), committed:
+- **Jobs** (ADR 0001): every transform run is a persisted background job (`jobs`, `job_logs` tables) running as an
+  asyncio task in the one uvicorn process (`app/jobs.py`, max `OSINT_MAX_JOBS`=2 at once). API: `POST /cases/{id}/jobs`
+  (202), `GET /cases/{id}/jobs` (history), `GET /jobs/{id}`, `POST /jobs/{id}/cancel`, `GET /jobs/{id}/stream` (SSE,
+  resumable via Last-Event-ID). The old sync `/transforms/run` still works and also records a job.
+  Graph data is written only when a job succeeds. Jobs left running by a restart are marked failed. UI: Jobs panel.
+- **Scope check** stays in `routes/cases.py:start_transform_job`, the only way a transform/job starts.
+  Netblocks are now scope-checked too (must lie entirely inside a scope CIDR). UI confirms before active transforms.
+- **SDK additions** (ADR 0002): `LogLine` (stream output), `run_process(argv, allow=...)` (safe subprocess: argv list,
+  allowlist, no shell, killed with its process group on cancel/timeout), `@transform(timeout=...)`, `plugin_data_dir(id)`.
+- **nmap plugin** (`plugins/nmap`): quick scan (`-T4 -F`), service scan (`-T4 -sV --version-light`), ping sweep (`-sn`);
+  unprivileged; targets validated; XML saved in `data/plugins/nmap/scans/` and parsed into ip / host / `port` entities.
+  Verified with a real scan of 127.0.0.1.
+Known gaps / decisions still open:
+- Not yet run on Kali. Venv here was Python 3.14 (docs say 3.12+; works). npm blocks esbuild's postinstall script, build still works.
+- No auth: keep it on 127.0.0.1. No job-history pruning. Should the sync `/transforms/run` endpoint stay long-term?
+- recon-ng plugin not started (use `run_process` with `recon-cli -w <workspace> -m <module> -o ... -x`).
+- nmap scan builder UI needs the plugin UI host (ROADMAP #2). A cancelled scan adds nothing to the graph.

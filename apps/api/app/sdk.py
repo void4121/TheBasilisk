@@ -15,9 +15,23 @@ UI and stored in the job's history, but never turned into graph data.
             d = EntityOut("domain", e.value.split("@")[1])
             yield d
             yield EdgeOut(e.type, e.value, d.type, d.value, "belongs_to")
+
+Running external tools (ADR 0002): use run_process, never subprocess/os.system yourself.
+
+    proc = run_process(["nmap", "-F", target], allow={"nmap"})
+    async for line in proc:      # LogLine per stdout/stderr line, streamed to the Jobs panel
+        yield line
+    if proc.returncode != 0:
+        raise RuntimeError(f"nmap exited {proc.returncode}")
+
+Private files (raw tool output, caches) go in plugin_data_dir("<plugin id>").
 """
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
+
+from . import config
 
 
 @dataclass
@@ -59,11 +73,32 @@ class TransformMeta:
     input_types: list[str]
     output_types: list[str]
     passive: bool  # False = touches the target directly -> scope check + warning in UI
+    timeout: float | None = None  # seconds; None = OSINT_TRANSFORM_TIMEOUT
 
 
 def transform(*, id: str, name: str, input_types: list[str], output_types: list[str] | None = None,
-              passive: bool = True, description: str = "") -> Callable:
+              passive: bool = True, description: str = "", timeout: float | None = None) -> Callable:
+    """Mark an async generator as a transform. `timeout` overrides the default for slow tools."""
     def wrap(fn):
-        fn._transform_meta = TransformMeta(id, name, description, input_types, output_types or [], passive)
+        fn._transform_meta = TransformMeta(id, name, description, input_types, output_types or [], passive, timeout)
         return fn
     return wrap
+
+
+_PLUGIN_ID = re.compile(r"^[a-z0-9_]{1,64}$")
+
+
+def plugin_data_dir(plugin_id: str) -> Path:
+    """Return (and create) data/plugins/<plugin_id>/, the only place a plugin may keep files."""
+    if not _PLUGIN_ID.match(plugin_id):
+        raise ValueError(f"bad plugin id {plugin_id!r}")
+    path = config.DATA_DIR / "plugins" / plugin_id
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+# Imported last: app.process needs LogLine defined above.
+from .process import Process, ProcessError, run_process  # noqa: E402
+
+__all__ = ["InputEntity", "EntityOut", "EdgeOut", "LogLine", "TransformMeta", "transform",
+           "plugin_data_dir", "run_process", "Process", "ProcessError"]

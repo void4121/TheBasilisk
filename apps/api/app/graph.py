@@ -39,16 +39,35 @@ def upsert_edge(db: Session, case_id: int, source_id: int, target_id: int, type_
     return edge
 
 
+SCOPED_TYPES = {"domain", "host", "ip", "netblock"}
+
+
+def _network(text: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network | None:
+    try:
+        return ipaddress.ip_network(text, strict=False)
+    except ValueError:
+        return None
+
+
 def in_scope(scope_text: str, type_: str, value: str) -> bool:
-    """Empty scope = unrestricted. Only domain/host/ip entities are checked."""
+    """Empty scope = unrestricted. Only domain/host/ip/netblock entities are checked.
+
+    A netblock is in scope only if the whole block lies inside one scope IP/CIDR entry.
+    """
     entries = [s.strip().lower() for s in scope_text.splitlines() if s.strip()]
-    if not entries or type_ not in {"domain", "host", "ip"}:
+    if not entries or type_ not in SCOPED_TYPES:
         return True
-    value = value.lower()
+    value = value.strip().lower()
+    if type_ == "netblock":
+        block = _network(value)
+        return block is not None and any(
+            (net := _network(e)) is not None and block.version == net.version and block.subnet_of(net)
+            for e in entries)
     for e in entries:
         if "/" in e:
+            net = _network(e)
             try:
-                if ipaddress.ip_address(value) in ipaddress.ip_network(e, strict=False):
+                if net is not None and ipaddress.ip_address(value) in net:
                     return True
             except ValueError:
                 pass

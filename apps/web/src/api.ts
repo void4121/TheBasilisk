@@ -1,8 +1,8 @@
 // Thin typed API client. TODO(openapi): replace with a client generated from /openapi.json.
 export interface Case { id: number; name: string; description: string; scope: string }
-export interface Node { id: number; type: string; value: string; label: string; source: string }
+export interface Node { id: number; type: string; value: string; label: string; source: string; attrs: Record<string, unknown> }
 export interface Edge { id: number; source: number; target: number; type: string }
-export interface TransformInfo { id: string; name: string; description: string; input_types: string[]; output_types: string[]; passive: boolean }
+export interface TransformInfo { id: string; name: string; description: string; input_types: string[]; output_types: string[]; passive: boolean; timeout: number }
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export interface Job {
   id: number; case_id: number; kind: string; target: string;

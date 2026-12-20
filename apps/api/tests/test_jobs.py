@@ -128,3 +128,18 @@ def test_restart_sweep_fails_orphans():
     with TestClient(app) as c:  # startup also sweeps
         jobs = c.get(f"/api/v1/cases/{case_id}/jobs").json()
         assert jobs[0]["status"] == "failed" and "restart" in jobs[0]["error"]
+
+
+@transform(id="sleepy", name="Sleepy", input_types=["domain"], passive=True, timeout=0.3)
+async def sleepy(inputs, options):
+    await asyncio.sleep(5)
+    yield LogLine("never")
+
+
+def test_per_transform_timeout():
+    with TestClient(app) as c:
+        case_id, ent_id = _setup(c)
+        REGISTRY["testkit"].transforms["sleepy"] = (sleepy._transform_meta, sleepy)
+        job = c.post(f"/api/v1/cases/{case_id}/jobs", json={"transform": "testkit.sleepy", "entity_ids": [ent_id]}).json()
+        job = _wait_final(c, job["id"])
+        assert job["status"] == "failed" and job["error"].startswith("timed out after 0.3s")

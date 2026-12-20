@@ -17,7 +17,12 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   asyncio task in the server process; `POST /cases/{id}/jobs` starts one (202), `GET .../jobs` is history,
   `POST /jobs/{id}/cancel` cancels, `GET /jobs/{id}/stream` streams output over SSE. Graph data is written
   once, when the job succeeds. Jobs left running by a crash/restart are marked failed at startup.
-- **Active vs passive:** `passive=False` transforms are refused when the target is outside the case scope.
+- **External tools** (ADR 0002): plugins run programs only via `app.sdk.run_process(argv, allow={...})`
+  (argv list, allowlist, no shell, own process group killed on cancel/timeout); output streams as `LogLine`s.
+  Raw tool output goes to `app.sdk.plugin_data_dir("<id>")` = `data/plugins/<id>/`.
+  `@transform(timeout=...)` overrides the default timeout for slow tools.
+- **Active vs passive:** `passive=False` transforms are refused when the target is outside the case scope
+  (domain/host by name, ip by CIDR, netblock must lie entirely inside a scope CIDR); the UI also asks to confirm.
 - **Manifest** `plugin.yaml`: `schema_version: 1`, `id`, `name`, `version`, `description`, `entry`.
 - **API** is versioned under `/api/v1`; OpenAPI at `/docs` when the server runs.
 - **Production:** `make build && make run` serves the built UI and API from one process (~150-300 MB RAM).

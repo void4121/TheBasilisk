@@ -84,7 +84,7 @@ class JobManager:
         await asyncio.gather(*tasks, return_exceptions=True)
 
     def submit_transform(self, case_id: int, target: str, fn: Callable, inputs: list[InputEntity],
-                         entity_ids: list[int], options: dict) -> Job:
+                         entity_ids: list[int], options: dict, timeout: float | None = None) -> Job:
         """Persist a queued job for an already validated (and scope-checked) transform and start it."""
         with SessionLocal() as db:
             job = Job(case_id=case_id, kind="transform", target=target,
@@ -93,7 +93,8 @@ class JobManager:
             db.commit()
         live = _Live(case_id=case_id)
         self._live[job.id] = live
-        live.task = asyncio.create_task(self._run_transform(job.id, target, fn, inputs, options))
+        live.task = asyncio.create_task(self._run_transform(job.id, target, fn, inputs, options,
+                                                            timeout or config.TRANSFORM_TIMEOUT))
         live.task.add_done_callback(lambda _t, jid=job.id: self._finish_if_live(jid))
         return job
 
@@ -141,7 +142,7 @@ class JobManager:
             live.subscribers.discard(queue)
 
     async def _run_transform(self, job_id: int, target: str, fn: Callable, inputs: list[InputEntity],
-                             options: dict) -> None:
+                             options: dict, timeout: float) -> None:
         status, error, result = "failed", "", {}
         try:
             assert self._sem is not None, "JobManager.start() was not called"
@@ -149,7 +150,7 @@ class JobManager:
                 _set(job_id, status="running", started_at=now())
                 self._emit(job_id, "info", f"started {target} on {len(inputs)} entities")
                 results: list = []
-                async with asyncio.timeout(config.TRANSFORM_TIMEOUT):
+                async with asyncio.timeout(timeout):
                     async for item in fn(inputs, options):
                         if isinstance(item, LogLine):
                             self._emit(job_id, "stderr" if item.stream == "stderr" else "stdout", item.text)
@@ -163,7 +164,7 @@ class JobManager:
         except asyncio.CancelledError:
             status, error = "cancelled", "server shut down" if self._closing else "cancelled by user"
         except TimeoutError:
-            error = f"{TIMEOUT_PREFIX} after {config.TRANSFORM_TIMEOUT}s"
+            error = f"{TIMEOUT_PREFIX} after {timeout:g}s"
         except Exception as exc:  # plugin errors must not crash the API
             error = f"{type(exc).__name__}: {exc}"
         self._finish(job_id, status, result, error)

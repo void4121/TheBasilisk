@@ -5,7 +5,7 @@ import type { Edge, Node } from "../api";
 
 const COLORS: Record<string, string> = {
   domain: "#38bdf8", host: "#22d3ee", ip: "#a78bfa", email: "#fb923c", person: "#f472b6",
-  company: "#facc15", username: "#4ade80", url: "#94a3b8", netblock: "#c084fc",
+  company: "#facc15", username: "#4ade80", url: "#94a3b8", netblock: "#c084fc", port: "#f87171",
 };
 
 interface Props { nodes: Node[]; edges: Edge[]; selected: number[]; onSelect: (ids: number[]) => void }

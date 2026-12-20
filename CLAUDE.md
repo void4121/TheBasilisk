@@ -12,6 +12,7 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 |--------------------------------------|---------------------------------------------------|
 | add a tool integration               | `plugins/<id>/` (copy `plugins/dns_basic`)        |
 | add a transform                      | that plugin's `backend/transforms.py` (`@transform`) |
+| run an external tool (nmap, ...)     | `app.sdk.run_process(argv, allow={...})` (ADR 0002; see `plugins/nmap`) |
 | add a plugin-specific UI tab         | `plugins/<id>/frontend/` (UI host: see ROADMAP #2) |
 | change core data model               | `apps/api/app/models.py` (+ migration, + ADR)     |
 | add a core API route                 | `apps/api/app/routes/`                            |
@@ -23,6 +24,7 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 ## Golden rules
 1. Plugins import ONLY `app.sdk`. Never core internals, never other plugins.
 2. Never `shell=True`; never build commands by string concatenation. Use argument lists + allowlists + validation.
+   Plugins start programs ONLY via `app.sdk.run_process` and validate every target before it reaches argv.
 3. Active transforms (`passive=False`) must stay behind the scope check in `routes/cases.py`
    (`start_transform_job`: the only way a transform or job is started).
 4. A broken plugin must not break the app (see `plugins.py`). Keep it that way.

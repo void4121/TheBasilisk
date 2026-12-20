@@ -52,6 +52,8 @@ export default function App() {
   };
   const run = async (tid: string) => {
     if (!caseId) return;
+    const t = plugins.flatMap((p) => p.transforms).find((x) => x.id === tid);
+    if (t && !t.passive && !confirm(`"${t.name}" is ACTIVE: it sends traffic to the selected targets.\n\n${t.description}\n\nOnly scan systems you are authorised to test. Run it?`)) return;
     try { const j = await api.startJob(caseId, tid, selected); setFocusJob(j.id); setMsg(`Job #${j.id} started`); } catch (e) { fail(e); }
   };
   const jobFinished = (j: Job) => {
@@ -114,7 +116,8 @@ export default function App() {
                 <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">Selection</h2>
                 {selNodes.length === 0 ? <p className="text-sm text-zinc-500">Click a node to see its details and available transforms.</p> : (
                   <>
-                    <ul className="mb-3 space-y-1 text-sm">{selNodes.map((n) => <li key={n.id}><span className="text-zinc-500">{n.type}</span> {n.value}<div className="text-xs text-zinc-600">source: {n.source}</div></li>)}</ul>
+                    <ul className="mb-3 space-y-1 text-sm">{selNodes.map((n) => <li key={n.id}><span className="text-zinc-500">{n.type}</span> {n.value}<div className="text-xs text-zinc-600">source: {n.source}</div>
+                      {Object.entries(n.attrs ?? {}).filter(([, v]) => v !== "" && v !== null).map(([k, v]) => <div key={k} className="text-xs text-zinc-400">{k}: {String(v)}</div>)}</li>)}</ul>
                     <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-zinc-500">Transforms</h3>
                     {applicable.length === 0 && <p className="text-sm text-zinc-500">No transforms for this type yet.</p>}
                     <div className="flex flex-col gap-2">
