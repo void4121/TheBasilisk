@@ -1,0 +1,10 @@
+"""Central configuration. Override any value with an OSINT_* environment variable."""
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+DATA_DIR = Path(os.environ.get("OSINT_DATA_DIR", ROOT / "data"))
+PLUGINS_DIR = Path(os.environ.get("OSINT_PLUGINS_DIR", ROOT / "plugins"))
+WEB_DIST = ROOT / "apps" / "web" / "dist"
+DB_URL = os.environ.get("OSINT_DB_URL", f"sqlite:///{DATA_DIR / 'osint.db'}")
+TRANSFORM_TIMEOUT = int(os.environ.get("OSINT_TRANSFORM_TIMEOUT", "60"))

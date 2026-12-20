@@ -1,0 +1,34 @@
+# AGENTS.md - read this first (AI agents and humans)
+
+**What this is:** a self-hosted, modular OSINT investigation platform for Kali Linux. Cases hold entities
+(domain, ip, email...) and edges; a Cytoscape graph shows them; plugins add "transforms" (Maltego-style
+functions: entities in -> entities/edges out). Planned plugins: recon-ng, nmap UI, more Kali tools.
+
+**Stack:** Python 3.12 + FastAPI + SQLAlchemy 2 + SQLite | React + Vite + TypeScript (strict) + Tailwind 4 + Cytoscape.
+Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/Docker requirement).
+
+## Repo map / where do I put X?
+| I want to...                         | Put it in                                         |
+|--------------------------------------|---------------------------------------------------|
+| add a tool integration               | `plugins/<id>/` (copy `plugins/dns_basic`)        |
+| add a transform                      | that plugin's `backend/transforms.py` (`@transform`) |
+| add a plugin-specific UI tab         | `plugins/<id>/frontend/` (UI host: see ROADMAP #1) |
+| change core data model               | `apps/api/app/models.py` (+ migration, + ADR)     |
+| add a core API route                 | `apps/api/app/routes/`                            |
+| change the app shell / graph         | `apps/web/src/` (`components/GraphView.tsx` = only file that imports cytoscape) |
+| store plugin-private data/raw output | `data/plugins/<id>/` (never in core tables)       |
+| record a design decision             | `docs/adr/NNNN-title.md`                          |
+
+## Golden rules
+1. Plugins import ONLY `app.sdk`. Never core internals, never other plugins.
+2. Never `shell=True`; never build commands by string concatenation. Use argument lists + allowlists + validation.
+3. Active transforms (`passive=False`) must stay behind the scope check in `routes/cases.py`.
+4. A broken plugin must not break the app (see `plugins.py`). Keep it that way.
+5. Secrets are never logged or returned by the API.
+6. Keep files small and single-purpose; type everything; docstring public functions.
+7. Change a contract (sdk, manifest schema, API) => update docs + tests + add an ADR in the same change.
+
+## Commands
+`make setup` | `make dev-api` + `make dev-web` | `make build && make run` | `make test`
+
+## Status and open seams: see docs/ROADMAP.md

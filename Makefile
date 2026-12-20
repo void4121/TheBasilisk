@@ -1,0 +1,18 @@
+# Native workflow for Kali (no Docker needed). Run `make help`.
+API=apps/api
+.PHONY: help setup dev-api dev-web build run test
+help:        ## show targets
+	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*##/ -/'
+setup:       ## create venv + install backend and frontend deps
+	python3 -m venv .venv && .venv/bin/pip install -q -r $(API)/requirements.txt
+	cd apps/web && npm install
+dev-api:     ## backend with auto-reload on 127.0.0.1:8000
+	cd $(API) && ../../.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+dev-web:     ## frontend dev server on :5173 (proxies /api to :8000)
+	cd apps/web && npm run dev
+build:       ## compile frontend into apps/web/dist
+	cd apps/web && npm run build
+run:         ## production-style: one process serves API + built UI on :8000
+	cd $(API) && ../../.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+test:        ## backend tests
+	cd $(API) && PYTHONPATH=. ../../.venv/bin/python -m pytest -q

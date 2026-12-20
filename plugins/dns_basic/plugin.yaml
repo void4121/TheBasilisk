@@ -1,0 +1,6 @@
+schema_version: 1
+id: dns_basic
+name: DNS Basics
+version: 0.1.0
+description: Starter plugin (also the reference example). Resolves domains and splits emails.
+entry: backend/transforms.py
