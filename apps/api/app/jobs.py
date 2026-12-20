@@ -8,10 +8,10 @@ subscriber (an SSE stream) gets each line as it is emitted.
 import asyncio
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from . import config, graph
 from .db import SessionLocal
@@ -24,6 +24,7 @@ MAX_LINE_CHARS = 4000
 MAX_LINES = 20000
 FLUSH_LINES = 50
 FLUSH_SECONDS = 1.0
+PRUNE_EVERY_SECONDS = 6 * 3600
 
 Line = dict[str, Any]  # {"seq", "ts" (ISO string), "stream", "text"}
 
@@ -48,6 +49,20 @@ def sweep_orphans() -> int:
         return res.rowcount or 0
 
 
+def prune_old_jobs(days: int | None = None) -> int:
+    """Delete finished jobs (and their logs) older than `days` (default JOB_RETENTION_DAYS; 0 = never)."""
+    days = config.JOB_RETENTION_DAYS if days is None else days
+    if days <= 0:
+        return 0
+    cutoff = now() - timedelta(days=days)
+    with SessionLocal() as db:
+        old = select(Job.id).where(Job.status.in_(FINAL_STATES), Job.created_at < cutoff)
+        db.execute(delete(JobLog).where(JobLog.job_id.in_(old)))
+        res = db.execute(delete(Job).where(Job.id.in_(old)))
+        db.commit()
+        return res.rowcount or 0
+
+
 def _describe(item: EntityOut | EdgeOut) -> str:
     if isinstance(item, EntityOut):
         return f"{item.type} {item.value}"
@@ -67,6 +82,7 @@ class JobManager:
         self._live: dict[int, _Live] = {}
         self._sem: asyncio.Semaphore | None = None
         self._closing = False
+        self._pruner: asyncio.Task | None = None
 
     def start(self) -> None:
         """Call once from the app lifespan (inside the event loop)."""
@@ -74,10 +90,18 @@ class JobManager:
         self._live.clear()
         self._closing = False
         sweep_orphans()
+        self._pruner = asyncio.create_task(self._prune_forever())
+
+    async def _prune_forever(self) -> None:
+        while True:
+            prune_old_jobs()
+            await asyncio.sleep(PRUNE_EVERY_SECONDS)
 
     async def shutdown(self) -> None:
         """Cancel every unfinished job and wait for them to record their final state."""
         self._closing = True
+        if self._pruner:
+            self._pruner.cancel()
         tasks = [lv.task for lv in self._live.values() if lv.task]
         for t in tasks:
             t.cancel()

@@ -26,3 +26,6 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
 - **Manifest** `plugin.yaml`: `schema_version: 1`, `id`, `name`, `version`, `description`, `entry`.
 - **API** is versioned under `/api/v1`; OpenAPI at `/docs` when the server runs.
 - **Production:** `make build && make run` serves the built UI and API from one process (~150-300 MB RAM).
+- **Schema** (ADR 0003): Alembic migrations in `apps/api/migrations/`, applied automatically at startup.
+  Change `models.py`, run `make migration m="..."`, review the file; a test fails if models and migrations differ.
+  SQLite runs with foreign keys ON and WAL. Finished jobs older than `OSINT_JOB_RETENTION_DAYS` (90; 0 = forever) are pruned.

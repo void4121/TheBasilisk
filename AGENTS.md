@@ -14,7 +14,7 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | add a transform                      | that plugin's `backend/transforms.py` (`@transform`) |
 | run an external tool (nmap, ...)     | `app.sdk.run_process(argv, allow={...})` (ADR 0002; see `plugins/nmap`) |
 | add a plugin-specific UI tab         | `plugins/<id>/frontend/` (UI host: see ROADMAP #2) |
-| change core data model               | `apps/api/app/models.py` (+ migration, + ADR)     |
+| change core data model               | `apps/api/app/models.py` + `make migration m="..."` (+ ADR) |
 | add a core API route                 | `apps/api/app/routes/`                            |
 | change how jobs run / stream         | `apps/api/app/jobs.py` + `routes/jobs.py` (ADR 0001) |
 | change the app shell / graph         | `apps/web/src/` (`components/GraphView.tsx` = only file that imports cytoscape) |
