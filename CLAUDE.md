@@ -21,6 +21,7 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | change the app shell / graph         | `apps/web/src/` (`components/GraphView.tsx` = only file that imports cytoscape) |
 | store plugin-private data/raw output | `data/plugins/<id>/` via `app.sdk.plugin_data_dir` (never in core tables) |
 | give a plugin options / API keys     | manifest `settings:` + `app.sdk.get_setting/get_secret` (ADR 0006) |
+| store case files (evidence)          | `data/evidence/case_<id>/` via `routes/notes.py` (ADR 0009) |
 | record a design decision             | `docs/adr/NNNN-title.md`                          |
 
 ## Golden rules

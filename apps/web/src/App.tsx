@@ -3,6 +3,7 @@ import { api, Case, ENTITY_TYPES, Edge, Job, Node, PluginInfo } from "./api";
 import GraphView from "./components/GraphView";
 import JobsPanel from "./components/JobsPanel";
 import AccountPage from "./components/AccountPage";
+import CaseSidePanel from "./components/CaseSidePanel";
 import PluginsPage from "./components/PluginsPage";
 import PluginTab from "./plugin-ui/PluginTab";
 import { btn, input, primary } from "./ui";
@@ -25,7 +26,8 @@ export default function App() {
   const fail = (e: unknown) => setMsg(e instanceof Error ? e.message : String(e));
 
   const loadCases = useCallback(() => api.cases().then((c) => { setCases(c); setCaseId((id) => id ?? c[0]?.id ?? null); }).catch(fail), []);
-  const loadGraph = useCallback(() => { if (caseId) api.graph(caseId).then(setGraph).catch(fail); }, [caseId]);
+  const [graphVersion, setGraphVersion] = useState(0); // bumps on every graph reload (timeline refresh)
+  const loadGraph = useCallback(() => { if (caseId) api.graph(caseId).then((g) => { setGraph(g); setGraphVersion((v) => v + 1); }).catch(fail); }, [caseId]);
   useEffect(() => { loadCases(); api.plugins().then(setPlugins).catch(fail); }, [loadCases]);
   useEffect(() => { setSelected([]); setFocusJob(null); loadGraph(); }, [loadGraph]);
 
@@ -76,7 +78,7 @@ export default function App() {
         {([["cases", "Cases"], ["plugins", "Plugins"], ...pluginTabs.map((t) => [t.view, t.title]), ["account", "Account"]] as [View, string][]).map(([v, title]) => (
           <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-2 text-left text-sm ${view === v ? "bg-sky-600/20 text-sky-300" : "text-zinc-400 hover:bg-zinc-800"}`}>{title}</button>
         ))}
-        <div className="mt-auto text-xs text-zinc-600">v0.1 · Phase 1</div>
+        <div className="mt-auto text-xs text-zinc-600">v0.2</div>
       </nav>
 
       <main className="flex min-w-0 flex-1 flex-col">
@@ -104,26 +106,7 @@ export default function App() {
             </header>
             <div className="flex min-h-0 flex-1">
               <div className="min-w-0 flex-1">{caseId ? <GraphView nodes={graph.nodes} edges={graph.edges} selected={selected} onSelect={setSelected} /> : <p className="p-6 text-zinc-500">Create a case to begin.</p>}</div>
-              <aside className="w-80 overflow-auto border-l border-zinc-800 bg-zinc-900/60 p-4">
-                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">Selection</h2>
-                {selNodes.length === 0 ? <p className="text-sm text-zinc-500">Click a node to see its details and available transforms.</p> : (
-                  <>
-                    <ul className="mb-3 space-y-1 text-sm">{selNodes.map((n) => <li key={n.id}><span className="text-zinc-500">{n.type}</span> {n.value}<div className="text-xs text-zinc-600">source: {n.source}</div>
-                      {Object.entries(n.attrs ?? {}).filter(([, v]) => v !== "" && v !== null).map(([k, v]) => <div key={k} className="text-xs text-zinc-400">{k}: {String(v)}</div>)}</li>)}</ul>
-                    <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-zinc-500">Transforms</h3>
-                    {applicable.length === 0 && <p className="text-sm text-zinc-500">No transforms for this type yet.</p>}
-                    <div className="flex flex-col gap-2">
-                      {applicable.map((t) => (
-                        <button key={t.id} className={btn + " text-left"} onClick={() => run(t.id)} title={t.description}>
-                          {t.name} <span className={`ml-1 text-xs ${t.passive ? "text-emerald-400" : "text-amber-400"}`}>{t.passive ? "passive" : "active"}</span>
-                          <div className="text-xs text-zinc-500">{t.plugin}</div>
-                        </button>
-                      ))}
-                    </div>
-                    <button className="mt-4 text-sm text-red-400 hover:text-red-300" onClick={del}>Delete selected</button>
-                  </>
-                )}
-              </aside>
+              {caseId !== null && <CaseSidePanel caseId={caseId} selNodes={selNodes} transforms={applicable} onRun={run} onDelete={del} reloadKey={graphVersion} />}
             </div>
             {caseId !== null && <JobsPanel caseId={caseId} focusId={focusJob} onFocus={setFocusJob} onFinished={jobFinished} />}
           </>

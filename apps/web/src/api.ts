@@ -12,6 +12,9 @@ export interface Job {
 }
 export interface JobLine { seq: number; ts: string; stream: "info" | "stdout" | "stderr" | "result"; text: string }
 export const isFinal = (s: JobStatus) => s === "succeeded" || s === "failed" || s === "cancelled";
+export interface Note { id: number; entity_id: number | null; body: string; created_at: string; updated_at: string }
+export interface EvidenceItem { id: number; entity_id: number | null; filename: string; description: string; size: number; sha256: string; created_at: string }
+export interface TimelineEvent { ts: string; kind: "entity" | "job" | "note" | "evidence"; text: string; source?: string; job_id?: number }
 export interface PluginTabInfo { id: string; title: string; component: string; placement: "case" | "global" }
 export interface PluginInfo {
   id: string; name: string; version: string; description: string; error: string | null;
@@ -24,7 +27,7 @@ export interface PluginSetting {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(`/api/v1${path}`, { headers: { "Content-Type": "application/json" }, ...init });
+  const r = await fetch(`/api/v1${path}`, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
   if (r.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED)); // AuthGate shows the login page
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? r.statusText);
   return r.json();
@@ -45,6 +48,18 @@ export const api = {
   graph: (id: number) => req<{ nodes: Node[]; edges: Edge[] }>(`/cases/${id}/graph`),
   addEntity: (id: number, type: string, value: string) => req<Node>(`/cases/${id}/entities`, post({ type, value })),
   deleteEntity: (id: number, eid: number) => req(`/cases/${id}/entities/${eid}`, { method: "DELETE" }),
+  notes: (id: number, entityId?: number) => req<Note[]>(`/cases/${id}/notes${entityId ? `?entity_id=${entityId}` : ""}`),
+  addNote: (id: number, body: string, entity_id: number | null) => req<Note>(`/cases/${id}/notes`, post({ body, entity_id })),
+  deleteNote: (id: number, noteId: number) => req(`/cases/${id}/notes/${noteId}`, { method: "DELETE" }),
+  evidence: (id: number, entityId?: number) => req<EvidenceItem[]>(`/cases/${id}/evidence${entityId ? `?entity_id=${entityId}` : ""}`),
+  uploadEvidence: (id: number, file: File, entity_id: number | null, description = "") => {
+    const q = new URLSearchParams({ filename: file.name, description, ...(entity_id ? { entity_id: String(entity_id) } : {}) });
+    return req<EvidenceItem>(`/cases/${id}/evidence?${q}`, { method: "PUT", body: file, headers: { "Content-Type": "application/octet-stream" } });
+  },
+  deleteEvidence: (id: number, evId: number) => req(`/cases/${id}/evidence/${evId}`, { method: "DELETE" }),
+  evidenceUrl: (id: number, evId: number) => `/api/v1/cases/${id}/evidence/${evId}/download`,
+  timeline: (id: number) => req<TimelineEvent[]>(`/cases/${id}/timeline`),
+  reportUrl: (id: number, format: "html" | "md") => `/api/v1/cases/${id}/report?format=${format}`,
   plugins: () => req<PluginInfo[]>("/plugins"),
   pluginSettings: (id: string) => req<PluginSetting[]>(`/plugins/${id}/settings`),
   savePluginSettings: (id: string, values: Record<string, SettingValue>) =>

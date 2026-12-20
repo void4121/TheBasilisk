@@ -13,3 +13,4 @@ JOB_RETENTION_DAYS = int(os.environ.get("OSINT_JOB_RETENTION_DAYS", "90"))  # 0 
 AUTH_DISABLED = os.environ.get("OSINT_AUTH_DISABLED", "") == "1"  # only for tests/dev; never when exposed
 COOKIE_SECURE = os.environ.get("OSINT_COOKIE_SECURE", "") == "1"  # set to 1 behind HTTPS
 SESSION_DAYS = int(os.environ.get("OSINT_SESSION_DAYS", "14"))
+EVIDENCE_MAX_MB = int(os.environ.get("OSINT_EVIDENCE_MAX_MB", "50"))  # largest evidence upload

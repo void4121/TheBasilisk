@@ -38,3 +38,5 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   `data/secrets.json` (0600, never returned by the API, masked in job output); read with `get_setting` / `get_secret`.
 - **Tool plugins**: `plugins/nmap` (ADR 0002) and `plugins/recon_ng` (ADR 0007, one recon-ng workspace per case,
   keys synced from the secrets store, marketplace in its tab). Both run tools only via `run_process`.
+- **Case work** (ADR 0009): notes and evidence files on cases/entities (`data/evidence/`, always served as downloads),
+  computed timeline, HTML/Markdown reports (HTML -> browser print for PDF).

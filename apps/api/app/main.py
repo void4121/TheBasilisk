@@ -8,7 +8,7 @@ from . import config
 from .db import init_db
 from .jobs import manager as job_manager
 from .plugins import load_plugins
-from .routes import auth as auth_routes, cases, jobs as job_routes, plugins as plugin_routes
+from .routes import auth as auth_routes, cases, jobs as job_routes, notes, plugins as plugin_routes, reports
 
 
 @asynccontextmanager
@@ -26,6 +26,8 @@ app.include_router(auth_routes.router)
 app.include_router(cases.router)
 app.include_router(plugin_routes.router)
 app.include_router(job_routes.router)
+app.include_router(notes.router)
+app.include_router(reports.router)
 
 
 @app.get("/api/v1/health")
