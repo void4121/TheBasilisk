@@ -5,7 +5,7 @@ Save this file as docs/HANDOFF.md in the osint-platform project. Read AGENTS.md 
 ## Who / what
 - Owner is learning recon-ng and building a self-hosted, modular OSINT + Kali toolkit web app.
 - Runs on Kali Linux, machines with ~8 GB RAM. Keep it lightweight: native install, SQLite, no Docker/Postgres/Neo4j required.
-- GitHub Copilot and future Claude sessions will extend the code, so clarity, small files and docs matter.
+- Future Claude sessions will extend the code (no GitHub remote or Copilot for now), so clarity, small files and docs matter: CLAUDE.md, AGENTS.md and docs/ are how each session picks up where the last stopped.
 
 ## Decisions already made
 - Backend: Python 3.12 + FastAPI + SQLAlchemy 2 + SQLite. Frontend: React + Vite + TypeScript (strict) + Tailwind 4 + Cytoscape.js.
@@ -52,3 +52,12 @@ Known gaps / decisions still open:
 - No auth: keep it on 127.0.0.1. No job-history pruning. Should the sync `/transforms/run` endpoint stay long-term?
 - recon-ng plugin not started (use `run_process` with `recon-cli -w <workspace> -m <module> -o ... -x`).
 - nmap scan builder UI needs the plugin UI host (ROADMAP #2). A cancelled scan adds nothing to the graph.
+
+## Backups and moving to Kali (no GitHub remote for now)
+- The repo lives on one disk only: copy it to another drive now and then, or make a bundle:
+  `git bundle create ../osint.bundle --all` (contains every commit and branch; uncommitted work and `data/` are NOT in it).
+  Case data is `data/osint.db` (+ `data/plugins/`): copy it separately if you want to keep it.
+- On Kali: `git clone osint.bundle osint-platform && cd osint-platform && git checkout phase2-jobs-and-tools`,
+  then `make setup && make build` (the venv and node_modules do not transfer between machines), then `make run`.
+- Then repeat the click test on Kali (Kali's nmap/Python may differ): new case -> scope `127.0.0.1` -> add ip `127.0.0.1`
+  -> select it -> run "Nmap: quick port scan" -> confirm -> watch the Jobs panel; ports appear in the graph.
