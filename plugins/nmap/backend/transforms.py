@@ -1,17 +1,22 @@
-"""nmap plugin: preset scans as active transforms. Imports ONLY app.sdk (golden rule 1)."""
+"""nmap plugin: preset + custom (scan builder) scans as active transforms; builder/history actions.
+
+Imports ONLY app.sdk and this plugin's own files (golden rule 1).
+"""
 import ipaddress
 import re
-import uuid
-import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
-from pathlib import Path
+import shlex
+from typing import Any
 
-from app.sdk import EdgeOut, EntityOut, InputEntity, LogLine, plugin_data_dir, run_process, transform
+from app.sdk import InputEntity, LogLine, action, current_run, run_process, transform
 
-PLUGIN_ID = "nmap"
+from . import history
+from .options import build_args, describe
+from .parse import parse_xml
+
 COMMON = ["-v", "--stats-every", "15s"]
 HOSTNAME = re.compile(r"^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", re.I)
 MIN_PREFIX = {4: 16, 6: 112}  # refuse sweeping bigger blocks than this
+TARGET_TYPES = ["ip", "domain", "host", "netblock"]
 
 
 def target_for(e: InputEntity) -> tuple[str, bool]:
@@ -30,69 +35,20 @@ def target_for(e: InputEntity) -> tuple[str, bool]:
     raise ValueError(f"not a valid {e.type} target: {v!r}")
 
 
-def parse_xml(xml_text: str, inputs: list[InputEntity]) -> list[EntityOut | EdgeOut]:
-    """Turn nmap -oX output into entities/edges: up hosts, open ports, names, netblock membership."""
-    by_value = {e.value.lower(): e for e in inputs}
-    nets = [(e, ipaddress.ip_network(e.value, strict=False)) for e in inputs if e.type == "netblock"]
-    out: list[EntityOut | EdgeOut] = []
-    for host in ET.fromstring(xml_text).iter("host"):
-        status = host.find("status")
-        if status is None or status.get("state") != "up":
-            continue
-        attrs: dict = {}
-        ip = None
-        for a in host.findall("address"):
-            if a.get("addrtype") in {"ipv4", "ipv6"}:
-                ip = a.get("addr")
-            elif a.get("addrtype") == "mac":
-                attrs.update(mac=a.get("addr"), vendor=a.get("vendor", ""))
-        if not ip:
-            continue
-        out.append(EntityOut("ip", ip, attrs={"state": "up", **attrs}))
-        for e, net in nets:
-            if ipaddress.ip_address(ip) in net:
-                out.append(EdgeOut("netblock", e.value, "ip", ip, "contains"))
-        for hn in host.iter("hostname"):
-            name = (hn.get("name") or "").lower()
-            if not name:
-                continue
-            src = by_value.get(name)
-            if src is not None and src.type in {"domain", "host"}:
-                out.append(EdgeOut(src.type, src.value, "ip", ip, "resolves_to"))
-            elif hn.get("type") == "PTR":
-                out.append(EntityOut("host", name))
-                out.append(EdgeOut("ip", ip, "host", name, "ptr"))
-        for port in host.iter("port"):
-            state = port.find("state")
-            if state is None or state.get("state") != "open":
-                continue
-            proto, num = port.get("protocol", "tcp"), port.get("portid", "")
-            svc = port.find("service")
-            info = {k: (svc.get(k, "") if svc is not None else "") for k in ("name", "product", "version", "extrainfo")}
-            value = f"{ip}:{num}/{proto}"
-            label = f"{num}/{proto} {info['name']}".strip()
-            out.append(EntityOut("port", value, label, {"state": "open", "service": info["name"], "product": info["product"],
-                                                        "version": " ".join(filter(None, [info["version"], info["extrainfo"]]))}))
-            out.append(EdgeOut("ip", ip, "port", value, "has_port"))
-    return out
-
-
-def _xml_path() -> Path:
-    scans = plugin_data_dir(PLUGIN_ID) / "scans"
-    scans.mkdir(exist_ok=True)
-    return scans / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{uuid.uuid4().hex[:8]}.xml"
-
-
-async def _scan(inputs: list[InputEntity], preset: list[str]):
-    """Run nmap once per address family and yield its output lines, then the parsed results."""
+async def _scan(inputs: list[InputEntity], args: list[str], label: str):
+    """Run nmap once per address family, stream its output, save XML to the case history, yield results."""
+    ctx = current_run()
     groups: dict[bool, list[str]] = {}
     for e in inputs:
         target, v6 = target_for(e)
         groups.setdefault(v6, []).append(target)
     for v6, targets in groups.items():
-        xml = _xml_path()
-        argv = ["nmap", *preset, *COMMON, *(["-6"] if v6 else []), "-oX", str(xml), *targets]
-        yield LogLine("$ " + " ".join(argv))
+        scan_id = history.new_scan_id()
+        xml = history.xml_path(ctx.case_id, scan_id)
+        argv = ["nmap", *args, *COMMON, *(["-6"] if v6 else []), "-oX", str(xml), *targets]
+        history.save_meta(ctx.case_id, scan_id, {"time": scan_id[:16], "label": label, "targets": targets,
+                                                 "args": args + (["-6"] if v6 else []), "job_id": ctx.job_id})
+        yield LogLine("$ " + shlex.join(argv))
         proc = run_process(argv, allow={"nmap"})
         async for line in proc:
             yield line
@@ -102,25 +58,74 @@ async def _scan(inputs: list[InputEntity], preset: list[str]):
             yield item
 
 
-@transform(id="quick_scan", name="Nmap: quick port scan (top 100)", input_types=["ip", "domain", "host"],
-           output_types=["ip", "port"], passive=False, timeout=900,
-           description="nmap -T4 -F: the 100 most common TCP ports. Sends packets to the target.")
-async def quick_scan(inputs, options):
-    async for item in _scan(inputs, ["-T4", "-F"]):
+def _preset_transform(tid: str, name: str, args: list[str], input_types: list[str], outputs: list[str],
+                      timeout: int, description: str):
+    async def fn(inputs, options):
+        async for item in _scan(inputs, args, name):
+            yield item
+    fn.__name__ = tid
+    return transform(id=tid, name=name, input_types=input_types, output_types=outputs, passive=False,
+                     timeout=timeout, description=description)(fn)
+
+
+quick_scan = _preset_transform("quick_scan", "Nmap: quick port scan (top 100)", ["-T4", "-F"], ["ip", "domain", "host"],
+                               ["ip", "port"], 900, "nmap -T4 -F: the 100 most common TCP ports. Sends packets to the target.")
+service_scan = _preset_transform("service_scan", "Nmap: service/version scan (top 1000)", ["-T4", "-sV", "--version-light"],
+                                 ["ip", "domain", "host"], ["ip", "port"], 3600,
+                                 "nmap -T4 -sV --version-light: top 1000 TCP ports and what software runs on them. Noisier.")
+ping_sweep = _preset_transform("ping_sweep", "Nmap: ping sweep (who is up)", ["-sn"], ["netblock", "ip"], ["ip", "host"],
+                               1800, "nmap -sn: finds live hosts in a range without scanning ports.")
+
+
+@transform(id="custom_scan", name="Nmap: custom scan (scan builder)", input_types=TARGET_TYPES,
+           output_types=["ip", "host", "port"], passive=False, timeout=4 * 3600,
+           description="Runs the options chosen in the Nmap tab's scan builder (options.selection).")
+async def custom_scan(inputs, options):
+    selection = options.get("selection")
+    if not isinstance(selection, dict):
+        raise ValueError("build the scan in the Nmap tab (this transform needs options.selection)")
+    args, _, _ = build_args(selection)
+    async for item in _scan(inputs, args, str(options.get("label") or "custom")):
         yield item
 
 
-@transform(id="service_scan", name="Nmap: service/version scan (top 1000)", input_types=["ip", "domain", "host"],
-           output_types=["ip", "port"], passive=False, timeout=3600,
-           description="nmap -T4 -sV --version-light: top 1000 TCP ports and what software runs on them. Noisier.")
-async def service_scan(inputs, options):
-    async for item in _scan(inputs, ["-T4", "-sV", "--version-light"]):
-        yield item
+@action(id="catalog", description="Option catalog, built-in and saved presets.")
+async def catalog(params):
+    return describe() | {"user_presets": history.user_presets()}
 
 
-@transform(id="ping_sweep", name="Nmap: ping sweep (who is up)", input_types=["netblock", "ip"],
-           output_types=["ip", "host"], passive=False, timeout=1800,
-           description="nmap -sn: finds live hosts in a range without scanning ports.")
-async def ping_sweep(inputs, options):
-    async for item in _scan(inputs, ["-sn"]):
-        yield item
+@action(id="preview", description="The exact nmap command a selection produces, with warnings.")
+async def preview(params):
+    args, warnings, intrusive = build_args(params.get("selection") or {})
+    targets = [str(t) for t in params.get("targets", [])][:20]
+    return {"command": shlex.join(["nmap", *args, *COMMON, "-oX", "<case history>.xml", *targets]),
+            "warnings": warnings, "intrusive": intrusive}
+
+
+@action(id="save_preset", description="Save the current selection under a name.")
+async def save_preset(params):
+    selection: Any = params.get("selection") or {}
+    build_args(selection)  # only valid selections can be saved
+    return {"user_presets": history.save_preset(str(params.get("name", "")).strip(), selection)}
+
+
+@action(id="delete_preset", description="Delete a saved preset.")
+async def delete_preset(params):
+    return {"user_presets": history.delete_preset(str(params.get("name", "")))}
+
+
+def _case() -> int:
+    case_id = current_run().case_id
+    if case_id is None:
+        raise ValueError("open a case first")
+    return case_id
+
+
+@action(id="history", description="Scans run in this case, newest first.")
+async def scan_history(params):
+    return {"scans": history.list_scans(_case())}
+
+
+@action(id="diff", description="Hosts/ports that appeared, disappeared or changed between two scans of this case.")
+async def scan_diff(params):
+    return history.diff(_case(), str(params.get("old", "")), str(params.get("new", "")))
