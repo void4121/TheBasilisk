@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api, Case, ENTITY_TYPES, Edge, Job, Node, PluginInfo } from "./api";
 import GraphView from "./components/GraphView";
 import JobsPanel from "./components/JobsPanel";
+import PluginsPage from "./components/PluginsPage";
+import PluginTab from "./plugin-ui/PluginTab";
+import { btn, input, primary } from "./ui";
 
-type View = "cases" | "plugins";
-const btn = "rounded-md bg-zinc-800 px-3 py-1.5 text-sm hover:bg-zinc-700 disabled:opacity-40";
-const primary = "rounded-md bg-sky-600 px-3 py-1.5 text-sm font-medium hover:bg-sky-500 disabled:opacity-40";
-const input = "rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm outline-none focus:border-sky-500";
+type View = "cases" | "plugins" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
 
 export default function App() {
   const [view, setView] = useState<View>("cases");
@@ -62,6 +62,8 @@ export default function App() {
   };
 
   const selNodes = graph.nodes.filter((n) => selected.includes(n.id));
+  const pluginTabs = plugins.filter((p) => !p.error).flatMap((p) => p.tabs.map((t) => ({ ...t, pluginId: p.id, view: `tab:${p.id}:${t.id}` as View })));
+  const activeTab = pluginTabs.find((t) => t.view === view);
   const selTypes = new Set(selNodes.map((n) => n.type));
   const applicable = plugins.flatMap((p) => p.transforms.map((t) => ({ ...t, plugin: p.name })))
     .filter((t) => selTypes.size > 0 && [...selTypes].some((x) => t.input_types.includes(x)));
@@ -70,30 +72,19 @@ export default function App() {
     <div className="flex h-full">
       <nav className="flex w-52 flex-col gap-1 border-r border-zinc-800 bg-zinc-900/60 p-3">
         <div className="mb-3 text-lg font-semibold tracking-tight">OSINT Platform</div>
-        {(["cases", "plugins"] as View[]).map((v) => (
-          <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-2 text-left text-sm capitalize ${view === v ? "bg-sky-600/20 text-sky-300" : "text-zinc-400 hover:bg-zinc-800"}`}>{v}</button>
+        {([["cases", "Cases"], ["plugins", "Plugins"], ...pluginTabs.map((t) => [t.view, t.title])] as [View, string][]).map(([v, title]) => (
+          <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-2 text-left text-sm ${view === v ? "bg-sky-600/20 text-sky-300" : "text-zinc-400 hover:bg-zinc-800"}`}>{title}</button>
         ))}
         <div className="mt-auto text-xs text-zinc-600">v0.1 · Phase 1</div>
       </nav>
 
       <main className="flex min-w-0 flex-1 flex-col">
-        {view === "plugins" ? (
-          <div className="space-y-4 overflow-auto p-6">
-            <h1 className="text-xl font-semibold">Plugins</h1>
-            {plugins.map((p) => (
-              <div key={p.id} className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
-                <div className="flex items-baseline gap-2"><span className="font-medium">{p.name}</span><span className="text-xs text-zinc-500">v{p.version}</span></div>
-                <p className="text-sm text-zinc-400">{p.description}</p>
-                {p.error && <p className="mt-2 text-sm text-red-400">Error: {p.error}</p>}
-                <ul className="mt-3 space-y-1.5">
-                  {p.transforms.map((t) => (
-                    <li key={t.id} className="text-sm"><span className="font-mono text-sky-300">{t.id}</span>
-                      <span className={`ml-2 rounded px-1.5 text-xs ${t.passive ? "bg-emerald-900 text-emerald-300" : "bg-amber-900 text-amber-300"}`}>{t.passive ? "passive" : "active"}</span>
-                      <div className="text-zinc-500">{t.description} ({t.input_types.join(", ")} → {t.output_types.join(", ") || "—"})</div></li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+        {view === "plugins" ? <PluginsPage plugins={plugins} /> : activeTab ? (
+          <div className="min-h-0 flex-1 overflow-auto">
+            {activeTab.placement === "case" && !current ? <p className="p-6 text-zinc-500">Select or create a case on the Cases page first.</p> : (
+              <PluginTab key={activeTab.view} component={activeTab.component} pluginId={activeTab.pluginId} caseId={caseId}
+                currentCase={current} selected={selNodes} refreshGraph={loadGraph} />
+            )}
           </div>
         ) : (
           <>

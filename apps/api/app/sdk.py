@@ -27,6 +27,7 @@ Running external tools (ADR 0002): use run_process, never subprocess/os.system y
 Private files (raw tool output, caches) go in plugin_data_dir("<plugin id>").
 """
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -85,6 +86,44 @@ def transform(*, id: str, name: str, input_types: list[str], output_types: list[
     return wrap
 
 
+@dataclass(frozen=True)
+class RunContext:
+    """Where the current transform or action runs. `job_id` is None for actions, `case_id` may be None."""
+    plugin_id: str
+    case_id: int | None
+    job_id: int | None = None
+
+
+_RUN: ContextVar[RunContext | None] = ContextVar("osint_run", default=None)  # set by the core only
+
+
+def current_run() -> RunContext:
+    """Return the RunContext of the transform/action being executed (e.g. to keep per-case files)."""
+    ctx = _RUN.get()
+    if ctx is None:
+        raise RuntimeError("current_run() is only available inside a transform or action")
+    return ctx
+
+
+@dataclass
+class ActionMeta:
+    id: str
+    description: str
+
+
+def action(*, id: str, description: str = "") -> Callable:
+    """Mark `async def fn(params: dict) -> JSON-able` as an action the plugin's UI tab can call.
+
+    Exposed as POST /api/v1/plugins/<plugin>/actions/<id> with body {"case_id": int|null, "params": {...}}.
+    Actions must be quick (30 s limit) and must NOT touch targets: anything that sends traffic is a
+    transform, so it gets the scope check and runs as a job. Raise ValueError for a bad request (-> 400).
+    """
+    def wrap(fn):
+        fn._action_meta = ActionMeta(id, description)
+        return fn
+    return wrap
+
+
 _PLUGIN_ID = re.compile(r"^[a-z0-9_]{1,64}$")
 
 
@@ -100,5 +139,5 @@ def plugin_data_dir(plugin_id: str) -> Path:
 # Imported last: app.process needs LogLine defined above.
 from .process import Process, ProcessError, run_process  # noqa: E402
 
-__all__ = ["InputEntity", "EntityOut", "EdgeOut", "LogLine", "TransformMeta", "transform",
-           "plugin_data_dir", "run_process", "Process", "ProcessError"]
+__all__ = ["InputEntity", "EntityOut", "EdgeOut", "LogLine", "TransformMeta", "transform", "ActionMeta", "action",
+           "RunContext", "current_run", "plugin_data_dir", "run_process", "Process", "ProcessError"]

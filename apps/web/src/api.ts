@@ -12,7 +12,11 @@ export interface Job {
 }
 export interface JobLine { seq: number; ts: string; stream: "info" | "stdout" | "stderr" | "result"; text: string }
 export const isFinal = (s: JobStatus) => s === "succeeded" || s === "failed" || s === "cancelled";
-export interface PluginInfo { id: string; name: string; version: string; description: string; error: string | null; transforms: TransformInfo[] }
+export interface PluginTabInfo { id: string; title: string; component: string; placement: "case" | "global" }
+export interface PluginInfo {
+  id: string; name: string; version: string; description: string; error: string | null;
+  transforms: TransformInfo[]; tabs: PluginTabInfo[]; actions: { id: string; description: string }[];
+}
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api/v1${path}`, { headers: { "Content-Type": "application/json" }, ...init });
@@ -31,7 +35,8 @@ export const api = {
   plugins: () => req<PluginInfo[]>("/plugins"),
   run: (id: number, transform: string, entity_ids: number[]) =>
     req<{ entities_emitted: number; edges_emitted: number }>(`/cases/${id}/transforms/run`, post({ transform, entity_ids })),
-  startJob: (id: number, transform: string, entity_ids: number[]) => req<Job>(`/cases/${id}/jobs`, post({ transform, entity_ids })),
+  startJob: (id: number, transform: string, entity_ids: number[], options: Record<string, unknown> = {}) =>
+    req<Job>(`/cases/${id}/jobs`, post({ transform, entity_ids, options })),
   jobs: (id: number) => req<Job[]>(`/cases/${id}/jobs`),
   cancelJob: (jobId: number) => req<Job>(`/jobs/${jobId}/cancel`, { method: "POST" }),
 };

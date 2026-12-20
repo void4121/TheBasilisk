@@ -2,7 +2,12 @@
   "compilerOptions": {
     "target": "ES2022", "lib": ["ES2022", "DOM", "DOM.Iterable"], "module": "ESNext",
     "moduleResolution": "bundler", "jsx": "react-jsx", "strict": true, "skipLibCheck": true,
-    "noEmit": true, "isolatedModules": true, "esModuleInterop": true
+    "noEmit": true, "isolatedModules": true, "esModuleInterop": true,
+    "paths": {
+      "@osint/plugin-ui": ["./src/plugin-ui/sdk.ts"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "../../plugins/*/frontend"]
 }

@@ -13,7 +13,8 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | add a tool integration               | `plugins/<id>/` (copy `plugins/dns_basic`)        |
 | add a transform                      | that plugin's `backend/transforms.py` (`@transform`) |
 | run an external tool (nmap, ...)     | `app.sdk.run_process(argv, allow={...})` (ADR 0002; see `plugins/nmap`) |
-| add a plugin-specific UI tab         | `plugins/<id>/frontend/` (UI host: see ROADMAP #2) |
+| add a plugin-specific UI tab         | `plugins/<id>/frontend/index.tsx` + manifest `ui:` (ADR 0004; see `plugins/dns_basic`) |
+| add a small plugin backend call for a tab | `@action` in the plugin backend (ADR 0004) |
 | change core data model               | `apps/api/app/models.py` + `make migration m="..."` (+ ADR) |
 | add a core API route                 | `apps/api/app/routes/`                            |
 | change how jobs run / stream         | `apps/api/app/jobs.py` + `routes/jobs.py` (ADR 0001) |
@@ -22,7 +23,7 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | record a design decision             | `docs/adr/NNNN-title.md`                          |
 
 ## Golden rules
-1. Plugins import ONLY `app.sdk`. Never core internals, never other plugins.
+1. Plugin backends import ONLY `app.sdk`; plugin frontends import ONLY `@osint/plugin-ui`. Never core internals, never other plugins.
 2. Never `shell=True`; never build commands by string concatenation. Use argument lists + allowlists + validation.
    Plugins start programs ONLY via `app.sdk.run_process` and validate every target before it reaches argv.
 3. Active transforms (`passive=False`) must stay behind the scope check in `routes/cases.py`

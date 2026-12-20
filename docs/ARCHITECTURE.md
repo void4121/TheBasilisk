@@ -23,7 +23,10 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   `@transform(timeout=...)` overrides the default timeout for slow tools.
 - **Active vs passive:** `passive=False` transforms are refused when the target is outside the case scope
   (domain/host by name, ip by CIDR, netblock must lie entirely inside a scope CIDR); the UI also asks to confirm.
-- **Manifest** `plugin.yaml`: `schema_version: 1`, `id`, `name`, `version`, `description`, `entry`.
+- **Manifest** `plugin.yaml`: `schema_version: 1`, `id`, `name`, `version`, `description`, `entry`, optional `ui:` tabs.
+- **Plugin UI** (ADR 0004): `plugins/<id>/frontend/index.tsx` exports tab components, compiled into the app by
+  `make build`, imports only `@osint/plugin-ui`, rendered inside an error boundary. Tabs call plugin backends via
+  `@action` (`POST /api/v1/plugins/<id>/actions/<action>`). `app.sdk.current_run()` gives plugin/case/job ids.
 - **API** is versioned under `/api/v1`; OpenAPI at `/docs` when the server runs.
 - **Production:** `make build && make run` serves the built UI and API from one process (~150-300 MB RAM).
 - **Schema** (ADR 0003): Alembic migrations in `apps/api/migrations/`, applied automatically at startup.

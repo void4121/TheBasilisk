@@ -16,7 +16,7 @@ from sqlalchemy import delete, select, update
 from . import config, graph
 from .db import SessionLocal
 from .models import Job, JobLog, as_utc, now
-from .sdk import EdgeOut, EntityOut, InputEntity, LogLine
+from .sdk import _RUN, EdgeOut, EntityOut, InputEntity, LogLine, RunContext
 
 FINAL_STATES = {"succeeded", "failed", "cancelled"}
 TIMEOUT_PREFIX = "timed out"
@@ -168,6 +168,7 @@ class JobManager:
     async def _run_transform(self, job_id: int, target: str, fn: Callable, inputs: list[InputEntity],
                              options: dict, timeout: float) -> None:
         status, error, result = "failed", "", {}
+        _RUN.set(RunContext(target.partition(".")[0], self._live[job_id].case_id, job_id))  # task-local copy
         try:
             assert self._sem is not None, "JobManager.start() was not called"
             async with self._sem:
