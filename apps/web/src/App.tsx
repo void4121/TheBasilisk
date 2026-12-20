@@ -1,60 +1,55 @@
+// App shell: top bar, grouped sidebar, and the current page (graph workspace, case pages, plugin tabs,
+// or the profile pages Plugins / Account that are reached from the profile menu).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, Case, ENTITY_TYPES, Edge, Job, Node, PluginInfo } from "./api";
+import { api, Case, Edge, Job, Node, PluginInfo } from "./api";
+import CaseDialog from "./components/CaseDialog";
+import { EvidencePage, NotesPage, ReportPage } from "./components/CasePages";
 import CommandPalette, { Command } from "./components/CommandPalette";
-import GraphToolbar from "./components/GraphToolbar";
-import GraphView, { GraphHandle } from "./components/GraphView";
-import JobsPanel from "./components/JobsPanel";
+import GraphPage from "./components/GraphPage";
+import { GraphHandle } from "./components/GraphView";
 import AccountPage from "./components/AccountPage";
-import CaseSidePanel from "./components/CaseSidePanel";
 import PluginsPage from "./components/PluginsPage";
+import Sidebar, { NavGroup } from "./components/Sidebar";
+import { useStored } from "./components/Splitter";
+import TopBar from "./components/TopBar";
 import PluginTab from "./plugin-ui/PluginTab";
-import { btn, input, primary } from "./ui";
+import { Icon } from "./icons";
 
-type View = "cases" | "plugins" | "account" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+type View = "graph" | "notes" | "evidence" | "report" | "plugins" | "account" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+const CASE_VIEWS = ["graph", "notes", "evidence", "report"];
+const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "globe" };
 
 export default function App() {
-  const [view, setView] = useState<View>("cases");
+  const [view, setViewRaw] = useStored<string>("view", "graph");
+  const setView = (v: View) => setViewRaw(v);
   const [cases, setCases] = useState<Case[]>([]);
-  const [caseId, setCaseId] = useState<number | null>(null);
+  const [caseId, setCaseId] = useStored<number | null>("caseId", null);
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [graph, setGraph] = useState<{ nodes: Node[]; edges: Edge[] }>({ nodes: [], edges: [] });
   const [selected, setSelected] = useState<number[]>([]);
-  const [msg, setMsg] = useState("");
-  const [type, setType] = useState("domain");
-  const [value, setValue] = useState("");
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [focusJob, setFocusJob] = useState<number | null>(null);
-  const [hiddenTypes, setHiddenTypes] = useState<string[]>([]);
-  const [highlight, setHighlight] = useState<{ nodes: number[]; edges: number[] } | null>(null);
+  const [jobsOpen, setJobsOpen] = useStored("jobsOpen", false);
+  const [running, setRunning] = useState(0);
+  const [collapsed, setCollapsed] = useStored("navCollapsed", false);
+  const [dialog, setDialog] = useState<"new" | "edit" | null>(null);
   const graphRef = useRef<GraphHandle | null>(null);
 
   const current = cases.find((c) => c.id === caseId) ?? null;
-  const fail = (e: unknown) => setMsg(e instanceof Error ? e.message : String(e));
+  const say = useCallback((text: string) => setToast({ text, id: Date.now() }), []);
+  const fail = (e: unknown) => say(e instanceof Error ? e.message : String(e));
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
 
-  const loadCases = useCallback(() => api.cases().then((c) => { setCases(c); setCaseId((id) => id ?? c[0]?.id ?? null); }).catch(fail), []);
-  const [graphVersion, setGraphVersion] = useState(0); // bumps on every graph reload (timeline refresh)
-  const loadGraph = useCallback(() => { if (caseId) api.graph(caseId).then((g) => { setGraph(g); setGraphVersion((v) => v + 1); }).catch(fail); }, [caseId]);
-  useEffect(() => { loadCases(); api.plugins().then(setPlugins).catch(fail); }, [loadCases]);
-  useEffect(() => { setSelected([]); setFocusJob(null); setHighlight(null); setHiddenTypes([]); loadGraph(); }, [loadGraph]);
+  const loadCases = useCallback(() => api.cases().then((c) => {
+    setCases(c); setCaseId(c.some((x) => x.id === caseId) ? caseId : c[0]?.id ?? null);
+  }).catch(fail), [caseId]);
+  const loadGraph = useCallback(() => { if (caseId) api.graph(caseId).then(setGraph).catch(fail); else setGraph({ nodes: [], edges: [] }); }, [caseId]);
+  useEffect(() => { void loadCases(); api.plugins().then(setPlugins).catch(fail); }, []);
+  useEffect(() => { setSelected([]); setFocusJob(null); loadGraph(); }, [loadGraph]);
 
-  const newCase = async () => {
-    const name = prompt("Case name?");
-    if (!name) return;
-    const c = await api.createCase({ name, description: "", scope: "" });
-    await loadCases(); setCaseId(c.id);
-  };
-  const editScope = async () => {
-    if (!current) return;
-    const scope = prompt("Scope (one domain / IP / CIDR per line, use \\n between entries). Active transforms are blocked outside scope:", current.scope.replace(/\n/g, "\\n"));
-    if (scope === null) return;
-    await api.updateCase(current.id, { name: current.name, description: current.description, scope: scope.replace(/\\n/g, "\n") });
-    loadCases();
-  };
-  const add = async () => {
-    if (!caseId || !value.trim()) return;
-    try { await api.addEntity(caseId, type, value); setValue(""); setMsg(""); loadGraph(); } catch (e) { fail(e); }
-  };
   const del = async () => {
-    if (!caseId) return;
+    if (!caseId || selected.length === 0) return;
+    if (selected.length > 1 && !confirm(`Delete ${selected.length} entities?`)) return;
     await Promise.all(selected.map((id) => api.deleteEntity(caseId, id)));
     setSelected([]); loadGraph();
   };
@@ -62,11 +57,11 @@ export default function App() {
     if (!caseId) return;
     const t = plugins.flatMap((p) => p.transforms).find((x) => x.id === tid);
     if (t && !t.passive && !confirm(`"${t.name}" is ACTIVE: it sends traffic to the selected targets.\n\n${t.description}\n\nOnly scan systems you are authorised to test. Run it?`)) return;
-    try { const j = await api.startJob(caseId, tid, selected); setFocusJob(j.id); setMsg(`Job #${j.id} started`); } catch (e) { fail(e); }
+    try { const j = await api.startJob(caseId, tid, selected); setFocusJob(j.id); setJobsOpen(true); say(`Job #${j.id} started: ${t?.name ?? tid}`); } catch (e) { fail(e); }
   };
   const jobFinished = (j: Job) => {
-    if (j.status === "succeeded") { loadGraph(); setMsg(`Job #${j.id} done: ${j.result.entities_emitted ?? 0} entities, ${j.result.edges_emitted ?? 0} edges`); }
-    else setMsg(`Job #${j.id} ${j.status}${j.error ? `: ${j.error}` : ""}`);
+    if (j.status === "succeeded") { loadGraph(); say(`Job #${j.id} done: ${j.result.entities_emitted ?? 0} entities, ${j.result.edges_emitted ?? 0} links`); }
+    else say(`Job #${j.id} ${j.status}${j.error ? `: ${j.error}` : ""}`);
   };
 
   const selNodes = graph.nodes.filter((n) => selected.includes(n.id));
@@ -76,71 +71,86 @@ export default function App() {
   const applicable = plugins.flatMap((p) => p.transforms.map((t) => ({ ...t, plugin: p.name })))
     .filter((t) => !t.needs_options && selTypes.size > 0 && [...selTypes].some((x) => t.input_types.includes(x)));
 
+  const groups: NavGroup[] = [
+    { title: "Case", items: [
+      { view: "graph", label: "Graph", icon: "share", badge: graph.nodes.length ? String(graph.nodes.length) : undefined },
+      { view: "notes", label: "Notes", icon: "file" }, { view: "evidence", label: "Evidence", icon: "clip" }, { view: "report", label: "Report", icon: "printer" }] },
+    { title: "Tools", items: pluginTabs.map((t) => ({ view: t.view, label: t.title, icon: TAB_ICONS[t.pluginId] ?? "wrench" })) },
+  ];
+
   const commands = useMemo<Command[]>(() => {
     const go = (v: View) => () => setView(v);
     const list: Command[] = [
-      { id: "v:cases", label: "Go to Cases", run: go("cases") },
-      { id: "v:plugins", label: "Go to Plugins", run: go("plugins") },
-      { id: "v:account", label: "Go to Account", run: go("account") },
-      { id: "c:new", label: "New case", run: newCase },
-      { id: "c:scope", label: "Edit case scope", run: () => { setView("cases"); void editScope(); } },
-      ...pluginTabs.map((t) => ({ id: t.view, label: `Open ${t.title}`, hint: "plugin tab", run: go(t.view) })),
-      ...cases.map((c) => ({ id: `case:${c.id}`, label: `Switch to case: ${c.name}`, hint: "case", run: () => { setCaseId(c.id); setView("cases"); } })),
+      { id: "v:graph", label: "Go to Graph", run: go("graph") },
+      { id: "v:notes", label: "Go to Notes", run: go("notes") },
+      { id: "v:evidence", label: "Go to Evidence", run: go("evidence") },
+      { id: "v:report", label: "Go to Report", run: go("report") },
+      { id: "v:plugins", label: "Plugins & API keys", run: go("plugins") },
+      { id: "v:account", label: "Account & password", run: go("account") },
+      { id: "c:new", label: "New case", run: () => setDialog("new") },
+      { id: "c:scope", label: "Edit case settings & scope", run: () => setDialog("edit") },
+      { id: "j:toggle", label: "Show / hide jobs", run: () => setJobsOpen(!jobsOpen) },
+      ...pluginTabs.map((t) => ({ id: t.view, label: `Open ${t.title}`, hint: "tool", run: go(t.view) })),
+      ...cases.map((c) => ({ id: `case:${c.id}`, label: `Switch to case: ${c.name}`, hint: "case", run: () => { setCaseId(c.id); setView("graph"); } })),
       ...graph.nodes.map((n) => ({ id: `n:${n.id}`, label: `Find ${n.value}`, hint: n.type,
-        run: () => { setView("cases"); setSelected([n.id]); setTimeout(() => graphRef.current?.focus(n.id), 50); } })),
+        run: () => { setView("graph"); setSelected([n.id]); setTimeout(() => graphRef.current?.focus(n.id), 80); } })),
       ...applicable.map((t) => ({ id: `t:${t.id}`, label: `Run ${t.name} on selection`, hint: t.passive ? "passive" : "active", run: () => void run(t.id) })),
     ];
     if (caseId !== null) list.push({ id: "r:html", label: "Open printable report", run: () => window.open(api.reportUrl(caseId, "html"), "_blank") });
     return list;
-  }, [cases, graph.nodes, pluginTabs.length, applicable.length, caseId, selected.join(",")]); // rebuilt when inputs change
+  }, [cases, graph.nodes, pluginTabs.length, applicable.length, caseId, selected.join(","), jobsOpen]); // rebuilt when inputs change
+
+  const needsCase = CASE_VIEWS.includes(view) || activeTab?.placement === "case";
+  const body = () => {
+    if (view === "plugins") return <div className="min-h-0 flex-1 overflow-auto"><PluginsPage plugins={plugins} /></div>;
+    if (view === "account") return <div className="min-h-0 flex-1 overflow-auto"><AccountPage /></div>;
+    if (needsCase && !current) return <NoCase onNew={() => setDialog("new")} />;
+    if (activeTab) return (
+      <div className="min-h-0 flex-1 overflow-auto">
+        <PluginTab key={activeTab.view} component={activeTab.component} pluginId={activeTab.pluginId} caseId={caseId}
+          currentCase={current} selected={selNodes} refreshGraph={loadGraph} />
+      </div>
+    );
+    if (current && view === "notes") return <div className="min-h-0 flex-1 overflow-auto"><NotesPage c={current} /></div>;
+    if (current && view === "evidence") return <div className="min-h-0 flex-1 overflow-auto"><EvidencePage c={current} /></div>;
+    if (current && view === "report") return <div className="min-h-0 flex-1 overflow-auto"><ReportPage c={current} /></div>;
+    if (!current) return <NoCase onNew={() => setDialog("new")} />;
+    return <GraphPage caseId={current.id} graph={graph} reload={loadGraph} selected={selected} setSelected={setSelected} graphRef={graphRef}
+      transforms={applicable} onRun={(id) => void run(id)} onDelete={() => void del()} say={say} focusJob={focusJob} setFocusJob={setFocusJob}
+      onJobFinished={jobFinished} jobsOpen={jobsOpen} setJobsOpen={setJobsOpen} onRunning={setRunning} />;
+  };
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full flex-col bg-zinc-950 text-zinc-100">
       <CommandPalette commands={commands} />
-      <nav className="flex w-52 flex-col gap-1 border-r border-zinc-800 bg-zinc-900/60 p-3">
-        <div className="mb-3 text-lg font-semibold tracking-tight">OSINT Platform</div>
-        {([["cases", "Cases"], ["plugins", "Plugins"], ...pluginTabs.map((t) => [t.view, t.title]), ["account", "Account"]] as [View, string][]).map(([v, title]) => (
-          <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-2 text-left text-sm ${view === v ? "bg-sky-600/20 text-sky-300" : "text-zinc-400 hover:bg-zinc-800"}`}>{title}</button>
-        ))}
-        <div className="mt-auto text-xs text-zinc-600">v0.2 · Ctrl+K commands</div>
-      </nav>
+      <TopBar cases={cases} current={current} onSwitch={(id) => { setCaseId(id); if (!CASE_VIEWS.includes(view) && !activeTab) setView("graph"); }}
+        onNewCase={() => setDialog("new")} onEditCase={() => setDialog("edit")} running={running}
+        onShowJobs={() => { setView("graph"); setJobsOpen(true); }} onOpen={(v) => setView(v)} />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar groups={groups} view={view} onView={(v) => setView(v as View)} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
+        <main className="flex min-w-0 flex-1 flex-col">{body()}</main>
+      </div>
+      {dialog && <CaseDialog existing={dialog === "edit" ? current : null} onClose={() => setDialog(null)}
+        onSaved={(c) => { setDialog(null); setCaseId(c.id); void loadCases(); say(dialog === "new" ? `Case "${c.name}" created` : "Case saved"); }} />}
+      {toast && (
+        <div key={toast.id} className="fixed bottom-4 right-4 z-50 flex max-w-md items-start gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm shadow-2xl">
+          <span className="flex-1 break-words">{toast.text}</span>
+          <button className="text-zinc-500 hover:text-zinc-200" onClick={() => setToast(null)}><Icon name="x" size={14} /></button>
+        </div>
+      )}
+    </div>
+  );
+}
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        {view === "plugins" ? <PluginsPage plugins={plugins} /> : view === "account" ? <AccountPage /> : activeTab ? (
-          <div className="min-h-0 flex-1 overflow-auto">
-            {activeTab.placement === "case" && !current ? <p className="p-6 text-zinc-500">Select or create a case on the Cases page first.</p> : (
-              <PluginTab key={activeTab.view} component={activeTab.component} pluginId={activeTab.pluginId} caseId={caseId}
-                currentCase={current} selected={selNodes} refreshGraph={loadGraph} />
-            )}
-          </div>
-        ) : (
-          <>
-            <header className="flex flex-wrap items-center gap-2 border-b border-zinc-800 p-3">
-              <select className={input} value={caseId ?? ""} onChange={(e) => setCaseId(Number(e.target.value))}>
-                {cases.length === 0 && <option value="">No cases yet</option>}
-                {cases.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <button className={btn} onClick={newCase}>New case</button>
-              <button className={btn} onClick={editScope} disabled={!current}>Scope{current?.scope ? " ✓" : ""}</button>
-              <div className="mx-2 h-6 w-px bg-zinc-800" />
-              <select className={input} value={type} onChange={(e) => setType(e.target.value)}>{ENTITY_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-              <input className={`${input} w-64`} placeholder="Add entity value…" value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
-              <button className={primary} onClick={add} disabled={!caseId}>Add</button>
-              <span className="ml-auto text-sm text-zinc-400">{msg}</span>
-            </header>
-            <div className="flex min-h-0 flex-1">
-              <div className="flex min-w-0 flex-1 flex-col">
-                {caseId !== null && <GraphToolbar caseId={caseId} nodes={graph.nodes} selected={selected} graph={graphRef} hiddenTypes={hiddenTypes}
-                  setHiddenTypes={setHiddenTypes} highlight={highlight !== null} setHighlight={setHighlight} say={setMsg} />}
-                <div className="min-h-0 flex-1">{caseId ? <GraphView ref={graphRef} nodes={graph.nodes} edges={graph.edges} selected={selected} onSelect={setSelected}
-                  hiddenTypes={hiddenTypes} highlight={highlight} /> : <p className="p-6 text-zinc-500">Create a case to begin. Tip: Ctrl+K opens the command palette.</p>}</div>
-              </div>
-              {caseId !== null && <CaseSidePanel caseId={caseId} selNodes={selNodes} transforms={applicable} onRun={run} onDelete={del} reloadKey={graphVersion} />}
-            </div>
-            {caseId !== null && <JobsPanel caseId={caseId} focusId={focusJob} onFocus={setFocusJob} onFinished={jobFinished} />}
-          </>
-        )}
-      </main>
+function NoCase({ onNew }: { onNew: () => void }) {
+  return (
+    <div className="flex flex-1 items-center justify-center p-6">
+      <div className="max-w-md text-center">
+        <Icon name="briefcase" size={36} className="mx-auto mb-4 text-zinc-600" />
+        <h1 className="text-lg font-semibold">No case selected</h1>
+        <p className="mt-1 text-sm text-zinc-400">A case holds the entities, scope, notes and evidence of one investigation.</p>
+        <button className="mt-4 rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500" onClick={onNew}>Create a case</button>
+      </div>
     </div>
   );
 }

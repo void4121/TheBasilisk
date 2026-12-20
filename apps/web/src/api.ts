@@ -90,4 +90,4 @@ export function streamJob(jobId: number, onLine: (l: JobLine) => void, onDone: (
   return () => es.close();
 }
 
-export const ENTITY_TYPES = ["domain", "host", "ip", "email", "person", "company", "username", "url", "netblock"];
+export { ENTITY_TYPES } from "./entityTypes";

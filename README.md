@@ -16,7 +16,8 @@ Forgot your password: `make reset-password u=admin`.
 - Transforms from plugins run as jobs: live output, cancel, history. Active transforms are refused outside scope.
 - Plugins: `dns_basic` (+ Bulk import tab), `nmap` (presets, scan builder, history/diff), `recon_ng`
   (workspace per case, marketplace, API keys).
-- Notes and evidence files per case/entity, timeline, printable HTML / Markdown reports.
+- Notes and evidence files per case/entity, printable HTML / Markdown reports.
+- Maltego-style graph: entity palette (drag onto the canvas), hierarchical tree layout with orthogonal links, right-click transforms, resizable panels.
 - Local login. Data lives in `data/` (DB, `secrets.json`, `evidence/`, plugin files): back that folder up.
 
 Only use against targets you own or are authorised to assess. The app listens on 127.0.0.1 only;

@@ -42,3 +42,5 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   computed timeline, HTML/Markdown reports (HTML -> browser print for PDF).
 - **Frontend typing & UX** (ADR 0010): types generated from OpenAPI (`make api-types`), Ctrl+K command palette,
   saved graph views (`graph_views`), server-side shortest path, `GraphView.tsx` as the only cytoscape importer.
+- **UI shell** (ADR 0011): top bar with case switcher + profile menu (plugins, account), grouped collapsible sidebar,
+  resizable graph workspace (entity palette, inspector, jobs dock), tree/organic/... layouts with orthogonal links.

@@ -1,6 +1,9 @@
 // Ctrl+K / Cmd+K: search and run any command (switch case, open a page, find an entity, run a transform...).
 import { useEffect, useMemo, useRef, useState } from "react";
 
+/** Dispatch this window event to open the palette (e.g. from the top bar search button). */
+export const OPEN_PALETTE = "osint:palette";
+
 export interface Command { id: string; label: string; hint?: string; run: () => void }
 
 export default function CommandPalette({ commands }: { commands: Command[] }) {
@@ -14,8 +17,9 @@ export default function CommandPalette({ commands }: { commands: Command[] }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); setQuery(""); setIndex(0); }
       else if (e.key === "Escape") setOpen(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const show = () => { setOpen(true); setQuery(""); setIndex(0); };
+    window.addEventListener("keydown", onKey); window.addEventListener(OPEN_PALETTE, show);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener(OPEN_PALETTE, show); };
   }, []);
   useEffect(() => { if (open) box.current?.focus(); }, [open]);
 

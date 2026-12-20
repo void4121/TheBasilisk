@@ -1,12 +1,18 @@
 // Cytoscape lives ONLY in this file so the renderer can be swapped (e.g. Sigma.js) without touching the app.
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import cytoscape, { Core } from "cytoscape";
+import cytoscape, { Core, LayoutOptions } from "cytoscape";
 import type { Edge, Node } from "../api";
+import { entityStyle } from "../entityTypes";
+import { iconDataUri } from "../icons";
+import { treeLayout } from "./treeLayout";
 
-export const COLORS: Record<string, string> = {
-  domain: "#38bdf8", host: "#22d3ee", ip: "#a78bfa", email: "#fb923c", person: "#f472b6",
-  company: "#facc15", username: "#4ade80", url: "#94a3b8", netblock: "#c084fc", port: "#f87171",
-};
+export type LayoutName = "tree-lr" | "tree-tb" | "organic" | "circle" | "concentric" | "grid";
+export type EdgeStyle = "auto" | "straight" | "orthogonal" | "curved";
+export const LAYOUTS: [LayoutName, string][] = [
+  ["tree-lr", "Tree →"], ["tree-tb", "Tree ↓"], ["organic", "Organic"],
+  ["circle", "Circular"], ["concentric", "Concentric"], ["grid", "Block"],
+];
+export const EDGE_STYLES: [EdgeStyle, string][] = [["auto", "Auto"], ["straight", "Straight"], ["orthogonal", "Orthogonal"], ["curved", "Curved"]];
 
 export interface Viewport { positions: Record<string, { x: number; y: number }>; zoom: number; pan: { x: number; y: number } }
 
@@ -17,6 +23,12 @@ export interface GraphHandle {
   focus: (id: number) => void;
   fit: () => void;
   relayout: () => void;
+  zoomBy: (factor: number) => void;
+  /** Model coordinates of a point on screen (for drag-and-drop from the palette). */
+  toModel: (clientX: number, clientY: number) => { x: number; y: number } | null;
+  /** Place a node that is about to appear at this model position instead of re-running the layout. */
+  pin: (id: number, pos: { x: number; y: number }) => void;
+  selectType: (type: string) => void;
 }
 
 interface Props {
@@ -24,52 +36,151 @@ interface Props {
   edges: Edge[];
   selected: number[];
   onSelect: (ids: number[]) => void;
+  onContext?: (id: number, clientX: number, clientY: number) => void;
   hiddenTypes?: string[];
   highlight?: { nodes: number[]; edges: number[] } | null;
+  layout: LayoutName;
+  edgeStyle: EdgeStyle;
+  edgeLabels: boolean;
 }
 
-const GraphView = forwardRef<GraphHandle, Props>(function GraphView({ nodes, edges, selected, onSelect, hiddenTypes = [], highlight = null }, ref) {
+const MAX_FIT_ZOOM = 1.15; // a single node must not fill the screen
+
+const MIN_AUTO_ZOOM = 0.75;  // after a layout, zoom out no further than this (labels stay readable); "Fit" shows everything
+
+function layoutOptions(c: Core, name: LayoutName): { opts: LayoutOptions; anchor: { x: number; y: number } | null } {
+  const common = { animate: false, fit: false, padding: 50 } as const;
+  if (name === "tree-lr" || name === "tree-tb") {
+    const vis = c.nodes(":visible");
+    const edges = c.edges(":visible").map((e) => [e.source().id(), e.target().id()] as [string, string]);
+    const { positions, anchor } = treeLayout({ ids: vis.map((n) => n.id()), edges, label: (id) => String(c.getElementById(id).data("label") ?? "") },
+      name === "tree-lr" ? "lr" : "tb");
+    return { opts: { ...common, name: "preset", positions: (n: { id: () => string }) => positions.get(n.id()) ?? { x: 0, y: 0 } } as LayoutOptions, anchor };
+  }
+  return { opts: otherLayout(name, common), anchor: null };
+}
+
+function otherLayout(name: LayoutName, common: { animate: false; fit: false; padding: number }): LayoutOptions {
+  if (name === "circle") return { ...common, name: "circle", avoidOverlap: true, spacingFactor: 0.9 } as LayoutOptions;
+  if (name === "concentric") return { ...common, name: "concentric", minNodeSpacing: 24, concentric: (n: { degree: () => number }) => n.degree(), levelWidth: () => 2 } as LayoutOptions;
+  if (name === "grid") return { ...common, name: "grid", avoidOverlap: true, condense: true, sort: (a: { data: (k: string) => string }, b: { data: (k: string) => string }) => a.data("type").localeCompare(b.data("type")) } as LayoutOptions;
+  return { ...common, name: "cose", idealEdgeLength: () => 90, nodeRepulsion: () => 12000, nodeOverlap: 20, gravity: 0.6, numIter: 1500, randomize: true } as LayoutOptions;
+}
+
+type Curve = "straight" | "round-taxi" | "bezier";
+type TaxiDir = "auto" | "downward" | "rightward";
+
+function curve(layout: LayoutName, style: EdgeStyle): { curve: Curve; dir: TaxiDir } {
+  const s = style === "auto" ? (layout.startsWith("tree") ? "orthogonal" : "straight") : style;
+  if (s === "orthogonal") return { curve: "round-taxi", dir: layout === "tree-tb" ? "downward" : layout === "tree-lr" ? "rightward" : "auto" };
+  return { curve: s === "curved" ? "bezier" : "straight", dir: "auto" };
+}
+
+const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
+  { nodes, edges, selected, onSelect, onContext, hiddenTypes = [], highlight = null, layout, edgeStyle, edgeLabels }, ref) {
   const el = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
+  const pins = useRef(new Map<string, { x: number; y: number }>());
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const select = useRef(onSelect);
   select.current = onSelect;
+  const context = useRef(onContext);
+  context.current = onContext;
+
+  const fitClamped = (anchor: { x: number; y: number } | null = null, minZoom = 0) => {
+    const c = cy.current!;
+    const visible = c.elements(":visible");
+    if (visible.empty()) return;
+    c.fit(visible, 50);
+    if (c.zoom() > MAX_FIT_ZOOM) { c.zoom(MAX_FIT_ZOOM); c.center(visible); }
+    if (c.zoom() < minZoom) {
+      // too big to fit readably: zoom to a readable level, showing the root (anchor) or the top-left corner
+      const bb = visible.boundingBox({});
+      c.zoom(minZoom);
+      if (!anchor) c.pan({ x: 60 - bb.x1 * minZoom, y: 50 - bb.y1 * minZoom });
+      else if (layoutRef.current === "tree-tb") c.pan({ x: c.width() / 2 - anchor.x * minZoom, y: 60 - anchor.y * minZoom });
+      else c.pan({ x: 60 - anchor.x * minZoom, y: c.height() / 2 - anchor.y * minZoom });
+    }
+  };
+  const runLayout = () => {
+    const c = cy.current!;
+    c.nodes().removeClass("lr");
+    if (layoutRef.current === "tree-lr") c.nodes().addClass("lr");
+    const { opts, anchor } = layoutOptions(c, layoutRef.current);
+    c.elements(":visible").layout(opts).run();
+    fitClamped(anchor, MIN_AUTO_ZOOM);
+  };
 
   useEffect(() => {
-    cy.current = cytoscape({
-      container: el.current,
-      wheelSensitivity: 0.3,
+    const c = cytoscape({
+      container: el.current, wheelSensitivity: 0.25, minZoom: 0.05, maxZoom: 4, boxSelectionEnabled: true, selectionType: "additive",
       style: [
-        { selector: "node", style: { label: "data(label)", color: "#e4e4e7", "font-size": 10, "text-valign": "bottom",
-            "text-margin-y": 4, "background-color": "data(color)", width: 28, height: 28, "text-max-width": "120px", "text-wrap": "ellipsis" } },
-        { selector: "node:selected", style: { "border-width": 3, "border-color": "#fff" } },
-        { selector: "edge", style: { width: 1.5, "line-color": "#52525b", "target-arrow-color": "#52525b", "target-arrow-shape": "triangle",
-            "curve-style": "bezier", label: "data(type)", "font-size": 8, color: "#a1a1aa" } },
-        { selector: ".faded", style: { opacity: 0.15 } },
-        { selector: "edge.hl", style: { width: 4, "line-color": "#facc15", "target-arrow-color": "#facc15" } },
+        { selector: "node", style: {
+          width: 36, height: 36, "background-color": "data(color)", "background-image": "data(icon)", "background-width": "58%", "background-height": "58%",
+          "border-width": 2, "border-color": "#18181b", label: "data(label)", color: "#d4d4d8", "font-size": 11, "font-family": "ui-sans-serif, system-ui",
+          "text-valign": "bottom", "text-margin-y": 5, "text-max-width": "160px", "text-wrap": "ellipsis",
+          "text-background-color": "#0b0b0e", "text-background-opacity": 0.75, "text-background-padding": "2px", "text-background-shape": "roundrectangle",
+          "min-zoomed-font-size": 7 } },
+        { selector: "node.lr", style: { "text-valign": "center", "text-halign": "right", "text-margin-x": 6, "text-margin-y": 0 } },
+        { selector: "node:selected", style: { "border-width": 3, "border-color": "#f4f4f5", "overlay-color": "#38bdf8", "overlay-opacity": 0.12, "overlay-padding": 6 } },
+        { selector: "edge", style: {
+          width: 1.4, "line-color": "#52525b", "target-arrow-color": "#52525b", "target-arrow-shape": "triangle", "arrow-scale": 0.8,
+          "curve-style": "straight", "taxi-turn": "45%", "taxi-turn-min-distance": 12, "font-size": 9, color: "#a1a1aa",
+          "text-background-color": "#0b0b0e", "text-background-opacity": 0.8, "text-background-padding": "1px", "text-rotation": "autorotate" } },
+        { selector: "edge.labelled, edge:selected", style: { label: "data(type)" } },
+        { selector: "edge:selected", style: { "line-color": "#38bdf8", "target-arrow-color": "#38bdf8", width: 2 } },
+        { selector: ".faded", style: { opacity: 0.12 } },
+        { selector: "edge.hl", style: { width: 3.5, "line-color": "#facc15", "target-arrow-color": "#facc15" } },
         { selector: "node.hl", style: { "border-width": 4, "border-color": "#facc15" } },
       ],
     });
-    const sync = () => select.current(cy.current!.$("node:selected").map((n) => Number(n.id())));
-    cy.current.on("select unselect", sync);
-    return () => cy.current?.destroy();
+    c.on("select unselect", () => select.current(c.$("node:selected").map((n) => Number(n.id()))));
+    c.on("cxttap", "node", (e) => {
+      const n = e.target;
+      if (!n.selected()) { c.$(":selected").unselect(); n.select(); }
+      const p = (e.originalEvent as MouseEvent | undefined);
+      if (p) context.current?.(Number(n.id()), p.clientX, p.clientY);
+    });
+    cy.current = c;
+    const ro = new ResizeObserver(() => c.resize()); // panels are resizable: keep the canvas in sync
+    if (el.current) ro.observe(el.current);
+    return () => { ro.disconnect(); c.destroy(); };
   }, []);
 
   useEffect(() => {
     const c = cy.current!;
     const known = new Set(c.nodes().map((n) => n.id()));
-    let added = 0;
+    const added: string[] = [];
     c.batch(() => {
       const ids = new Set(nodes.map((n) => String(n.id)));
       c.nodes().filter((n) => !ids.has(n.id())).remove();
       nodes.forEach((n) => {
-        if (!known.has(String(n.id))) { added++; c.add({ data: { id: String(n.id), type: n.type, label: n.label || n.value, color: COLORS[n.type] ?? "#a1a1aa" } }); }
+        const id = String(n.id);
+        const st = entityStyle(n.type);
+        const data = { id, type: n.type, label: n.label || n.value, color: st.color, icon: iconDataUri(st.icon) };
+        if (known.has(id)) { c.getElementById(id).data(data); return; }
+        added.push(id);
+        c.add({ data, position: pins.current.get(id) ?? { x: 0, y: 0 } });
       });
       const eids = new Set(edges.map((e) => `e${e.id}`));
       c.edges().filter((e) => !eids.has(e.id())).remove();
       edges.forEach((e) => { if (c.getElementById(`e${e.id}`).empty()) c.add({ data: { id: `e${e.id}`, source: String(e.source), target: String(e.target), type: e.type } }); });
     });
-    if (added > 0) c.layout({ name: "cose", animate: false, fit: true, padding: 40 }).run();
+    const allPinned = added.length > 0 && added.every((id) => pins.current.has(id));
+    pins.current.clear();
+    if (allPinned) { if (known.size === 0) fitClamped(); if (layoutRef.current === "tree-lr") cy.current!.nodes().addClass("lr"); }
+    else if (added.length > 0) runLayout();
   }, [nodes, edges]);
+
+  useEffect(() => { if (cy.current!.nodes().nonempty()) runLayout(); }, [layout]);
+
+  useEffect(() => {
+    const { curve: cs, dir } = curve(layout, edgeStyle);
+    cy.current!.style().selector("edge").style({ "curve-style": cs, "taxi-direction": dir }).update();
+  }, [layout, edgeStyle]);
+
+  useEffect(() => { const e = cy.current!.edges(); if (edgeLabels) e.addClass("labelled"); else e.removeClass("labelled"); }, [edgeLabels, edges]);
 
   useEffect(() => {
     const c = cy.current!;
@@ -101,11 +212,21 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView({ nodes, edg
     restore: (v) => {
       const c = cy.current!;
       c.batch(() => { Object.entries(v.positions ?? {}).forEach(([id, p]) => { const n = c.getElementById(id); if (n.nonempty()) n.position(p); }); });
-      if (v.zoom && v.pan) c.viewport({ zoom: v.zoom, pan: v.pan }); else c.fit(undefined, 40);
+      if (v.zoom && v.pan) c.viewport({ zoom: v.zoom, pan: v.pan }); else fitClamped();
     },
-    focus: (id) => { const n = cy.current!.getElementById(String(id)); if (n.nonempty()) cy.current!.animate({ center: { eles: n }, zoom: 1.5 }, { duration: 300 }); },
-    fit: () => cy.current!.fit(undefined, 40),
-    relayout: () => cy.current!.layout({ name: "cose", animate: false, fit: true, padding: 40 }).run(),
+    focus: (id) => { const n = cy.current!.getElementById(String(id)); if (n.nonempty()) cy.current!.animate({ center: { eles: n }, zoom: 1.2 }, { duration: 300 }); },
+    fit: () => fitClamped(),
+    relayout: runLayout,
+    zoomBy: (f) => { const c = cy.current!; c.zoom({ level: c.zoom() * f, renderedPosition: { x: c.width() / 2, y: c.height() / 2 } }); },
+    toModel: (clientX, clientY) => {
+      const c = cy.current!;
+      const box = el.current?.getBoundingClientRect();
+      if (!box) return null;
+      const pan = c.pan(), z = c.zoom();
+      return { x: (clientX - box.left - pan.x) / z, y: (clientY - box.top - pan.y) / z };
+    },
+    pin: (id, pos) => { pins.current.set(String(id), pos); },
+    selectType: (type) => { const c = cy.current!; c.$(":selected").unselect(); c.nodes(`[type = "${type.replace(/"/g, "")}"]`).select(); },
   }), []);
 
   return <div ref={el} className="h-full w-full" />;
