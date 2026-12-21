@@ -154,6 +154,7 @@ def _num(text: str | None) -> int:
 
 async def _open() -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
     mode = str(get_setting("connection") or "socket")
+    path = str(get_setting("socket_path") or "/run/gvmd/gvmd.sock")
     try:
         if mode == "tls":
             ctx = ssl.create_default_context()
@@ -162,13 +163,14 @@ async def _open() -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
                 ctx.verify_mode = ssl.CERT_NONE   # gvmd's default certificate is self-signed
             host, port = str(get_setting("tls_host") or "127.0.0.1"), int(get_setting("tls_port") or 9390)
             return await asyncio.wait_for(asyncio.open_connection(host, port, ssl=ctx, limit=1 << 20), 15)
-        path = str(get_setting("socket_path") or "/run/gvmd/gvmd.sock")
         return await asyncio.wait_for(asyncio.open_unix_connection(path, limit=1 << 20), 15)
-    except PermissionError as exc:
-        raise GmpError(f"permission denied on the gvmd socket ({exc.filename}). Add your user to the _gvm group: "
-                       f"sudo usermod -aG _gvm $USER, then log out and in (or restart the app from a new login).") from None
-    except FileNotFoundError as exc:
-        raise GmpError(f"gvmd socket {exc.filename} not found: is OpenVAS running? Start it with: sudo gvm-start") from None
+    except PermissionError:
+        raise GmpError(f"permission denied on the gvmd socket {path}. Add your user to the _gvm group "
+                       f"(sudo usermod -aG _gvm $USER), then start the app from a NEW login session: the group only "
+                       f"applies to sessions started after it (check with: id -nG). Quick test: sg _gvm -c 'make run'. "
+                       f"Or switch the OpenVAS connection setting to TLS (port 9390).") from None
+    except FileNotFoundError:
+        raise GmpError(f"gvmd socket {path} not found: is OpenVAS running? Start it with: sudo gvm-start") from None
     except (OSError, asyncio.TimeoutError) as exc:
         raise GmpError(f"cannot connect to gvmd ({mode}): {exc}") from None
 
