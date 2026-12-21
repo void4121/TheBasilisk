@@ -39,7 +39,8 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
 - **Tool plugins**: `plugins/nmap` (ADR 0002) and `plugins/recon_ng` (ADR 0007, one recon-ng workspace per case,
   keys synced from the secrets store, marketplace in its tab). Both run tools only via `run_process`.
   `plugins/openvas` (ADR 0012) speaks GMP to the local gvmd over its socket (no program started).
-- **Public web APIs** (ADR 0013): plugins call `app.sdk.fetch` (timeouts, size cap, retries, per-host limit).
+- **Public web APIs** (ADR 0013): plugins call `app.sdk.fetch` (timeouts, size cap, retries, per-host limit). `as_bytes=True` returns raw bytes (ADR 0017).
+- **Events / automations** (ADR 0017): `app/events.py` emits `entities_added`; `app/automation.py` turns rules into jobs via `start_transform_job`.
   `plugins/passive_intel` = ReconUI merged in (keyless subdomain/DNS/RDAP/RIPEstat/InternetDB sources, light probe);
   core **Assets** (Censys-style query + facets) and **Domains** pages are computed in the browser from the case graph.
 - **Case work** (ADR 0009): notes and evidence files on cases/entities (`<data>/evidence/`, always served as downloads),

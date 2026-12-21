@@ -37,8 +37,9 @@ def _sem(host: str) -> asyncio.Semaphore:
 
 async def fetch(url: str, *, params: Any = None, headers: dict[str, str] | None = None,
                 as_json: bool = True, timeout: float = 25.0, retries: int = 2, max_bytes: int = MAX_BYTES,
-                ok_status: tuple[int, ...] = (200,)) -> Any:
-    """GET `url` and return parsed JSON (default) or text.
+                ok_status: tuple[int, ...] = (200,), as_bytes: bool = False) -> Any:
+    """GET `url` and return parsed JSON (default), text (as_json=False) or raw bytes (as_bytes=True, e.g. a PDF
+    to hand to a tool; ADR 0017).
 
     Retries `retries` times on network errors, 429 and 5xx (with backoff). A status outside `ok_status`
     raises FetchError (e.g. pass ok_status=(200, 404) to treat "not found" as an answer; then {} / "" is returned).
@@ -47,7 +48,7 @@ async def fetch(url: str, *, params: Any = None, headers: dict[str, str] | None 
     if parts.scheme not in {"http", "https"} or not parts.hostname:
         raise FetchError(f"refused URL {url!r}: only http(s)")
     timeout = min(max(float(timeout), 1.0), 120.0)
-    hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json" if as_json else "*/*", **(headers or {})}
+    hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json" if as_json and not as_bytes else "*/*", **(headers or {})}
     last = "no attempt"
     for attempt in range(retries + 1):
         if attempt:
@@ -71,6 +72,8 @@ async def fetch(url: str, *, params: Any = None, headers: dict[str, str] | None 
         except httpx.HTTPError as exc:
             last = f"{type(exc).__name__} contacting {parts.hostname}"
             continue
+        if as_bytes:
+            return bytes(body) if status == 200 else b""
         text = body.decode("utf-8", "replace")
         if status != 200:
             return {} if as_json else ""

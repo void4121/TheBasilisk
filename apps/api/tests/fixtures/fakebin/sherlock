@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+import sys
+u = sys.argv[1]
+print(f"[*] Checking username {u} on:\n")
+print(f"[+] GitHub: https://www.github.com/{u}")
+print(f"[+] Twitter: https://twitter.com/{u}")
+print("[*] Search completed with 2 results")

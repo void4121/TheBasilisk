@@ -1,0 +1,19 @@
+schema_version: 1
+id: recon_tools
+name: Recon tools (Kali)
+version: 0.1.0
+description: Kali recon programs as transforms - subfinder and amass (passive subdomains), dnsrecon (DNS records, zone transfer), whatweb and httpx (web technology, titles, status), gowitness (screenshots, viewable in the Screenshots tab).
+entry: backend/transforms.py
+tools:
+  - {bin: subfinder, apt: subfinder, version_args: ["-version"], purpose: "Passive subdomain discovery from dozens of sources"}
+  - {bin: amass, apt: amass, version_args: ["-version"], purpose: "Passive subdomain discovery (OWASP Amass)"}
+  - {bin: dnsrecon, apt: dnsrecon, version_args: ["--version"], purpose: "DNS records, SRV, zone transfer test (ACTIVE: asks the target's name servers)"}
+  - {bin: whatweb, apt: whatweb, version_args: ["--version"], purpose: "Web technology fingerprinting (ACTIVE)"}
+  - {bin: httpx-toolkit, apt: httpx-toolkit, version_args: ["-version"], purpose: "Fast HTTP probing: status, title, server, technologies (ACTIVE)"}
+  - {bin: gowitness, apt: gowitness, version_args: ["version"], purpose: "Web page screenshots (ACTIVE; uses Chromium)"}
+settings:
+  - {key: amass_minutes, label: amass time limit (minutes), type: int, default: 10}
+  - {key: whatweb_aggression, label: whatweb aggression (1 = one request per site, 3 = more), type: choice, choices: ["1", "3"], default: "1"}
+ui:
+  tabs:
+    - {id: screenshots, title: Screenshots, component: ScreenshotsTab, placement: case}

@@ -8,11 +8,12 @@ from sqlalchemy.orm import Session
 from .. import report
 from ..db import get_session
 from .cases import _case
+from ..schemas import TimelineEventOut
 
 router = APIRouter(prefix="/api/v1/cases/{case_id}", tags=["reports"])
 
 
-@router.get("/timeline")
+@router.get("/timeline", response_model=list[TimelineEventOut])
 def get_timeline(case_id: int, db: Session = Depends(get_session)):
     """Entities added, jobs, notes and evidence of the case, newest first (max 1000)."""
     _case(db, case_id)

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import case_files, graph, graphs, jobs
+from .. import case_files, events, graph, graphs, jobs
 from ..db import get_session
 from ..models import Case, Edge, Entity, Job
 from ..plugins import find_transform
@@ -64,17 +64,20 @@ def add_entity(case_id: int, body: EntityIn, db: Session = Depends(get_session))
     g = graphs.resolve(db, case_id, body.graph_id)
     if g is None:
         raise HTTPException(404, "graph not found in this case")
-    ent = graph.upsert_entity(db, case_id, body.type, body.value)
+    created: set[int] = set()
+    ent = graph.upsert_entity(db, case_id, body.type, body.value, created=created)
     graphs.add_members(db, g.id, {ent.id})
     db.commit()
     case_files.touch(case_id)
+    if created:
+        events.emit("entities_added", case_id=case_id, entity_ids=[ent.id], graph_id=g.id, depth=0, job_id=None)
     return _ent(ent)
 
 
 @router.patch("/{case_id}/entities/{entity_id}", response_model=NodeOut)
 def edit_entity(case_id: int, entity_id: int, body: EntityPatch, db: Session = Depends(get_session)):
-    """Rename an entity: change its value and/or its display label. 409 if the new value already exists as an
-    entity of the same type in this case."""
+    """Rename an entity: change its value and/or its display label. If the new value already exists as an entity
+    of the same type in this case: 409, or with merge=true this entity is folded into that one (returned)."""
     ent = db.get(Entity, entity_id)
     if not ent or ent.case_id != case_id:
         raise HTTPException(404, "entity not found")
@@ -83,9 +86,16 @@ def edit_entity(case_id: int, entity_id: int, body: EntityPatch, db: Session = D
         if not value:
             raise HTTPException(400, "value must not be empty")
         if value != ent.value:
-            clash = db.scalar(select(Entity.id).where(Entity.case_id == case_id, Entity.type == ent.type, Entity.value == value))
-            if clash:
+            clash = db.scalar(select(Entity).where(Entity.case_id == case_id, Entity.type == ent.type, Entity.value == value))
+            if clash and not body.merge:
                 raise HTTPException(409, f"this case already has a {ent.type} {value!r}")
+            if clash:
+                merged = graph.merge_entities(db, ent, clash)
+                if body.label is not None:
+                    merged.label = body.label.strip() or merged.value
+                db.commit()
+                case_files.touch(case_id)
+                return _ent(merged)
             if ent.label in ("", ent.value) and body.label is None:
                 ent.label = value  # the label just mirrored the value: keep mirroring it
             ent.value = value
@@ -136,7 +146,7 @@ def find_path(case_id: int, source: int, target: int, db: Session = Depends(get_
     return {"found": found is not None, "nodes": found[0] if found else [], "edges": found[1] if found else []}
 
 
-def start_transform_job(db: Session, case_id: int, body: RunIn) -> Job:
+def start_transform_job(db: Session, case_id: int, body: RunIn, auto: dict | None = None) -> Job:
     """Validate a transform run (incl. the scope check for active transforms) and start it as a job.
 
     This is the ONLY way transforms are started; both the sync run endpoint and /jobs call it.
@@ -161,12 +171,13 @@ def start_transform_job(db: Session, case_id: int, body: RunIn) -> Job:
     inputs = [InputEntity(e.type, e.value, e.attrs) for e in ents]
     return jobs.manager.submit_transform(case_id, body.transform, fn, inputs, [e.id for e in ents], body.options,
                                         meta.timeout,
-                                        target_graph.id)
+                                        target_graph.id, auto)
 
 
-@router.post("/{case_id}/transforms/run")
+@router.post("/{case_id}/transforms/run", deprecated=True)
 async def run(case_id: int, body: RunIn, db: Session = Depends(get_session)):
-    """Run a transform and wait for it. Kept for simple clients; it is recorded as a job too."""
+    """Run a transform and wait for it (deprecated, ADR 0017: use POST /cases/{id}/jobs + the SSE stream).
+    Kept for scripts (curl) and tests; the UI no longer uses it. It is recorded as a job too."""
     job = await jobs.manager.wait(start_transform_job(db, case_id, body).id)
     if job.status == "succeeded":
         return job.result

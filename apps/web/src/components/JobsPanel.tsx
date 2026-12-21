@@ -60,7 +60,7 @@ export default function JobsPanel({ caseId, focusId, onFocus, onFinished, open, 
                 <button onClick={() => onFocus(j.id)} className={`flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-zinc-900 ${j.id === focusId ? "bg-zinc-900" : ""}`}>
                   <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[j.status]}`} title={j.status} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-xs text-zinc-200">{j.target}</span>
+                    <span className="block truncate font-mono text-xs text-zinc-200">{"auto" in j.params && <span className="mr-1 rounded bg-sky-950 px-1 text-[10px] text-sky-300" title="Started by an automation rule">auto</span>}{j.target}</span>
                     <span className="text-[11px] text-zinc-500">#{j.id} · <span className={STATUS_COLOR[j.status]}>{j.status}</span> · {ago(j.created_at)}</span>
                   </span>
                 </button>

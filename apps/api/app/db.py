@@ -8,13 +8,15 @@ from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from . import config
-from .datadir import adopt_legacy_data
+from .datadir import adopt_legacy_data, apply_pending_restore
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
 BASELINE_REVISION = "0001"
 
 if "OSINT_DATA_DIR" not in config.os.environ:
     adopt_legacy_data()  # first start after ADR 0016: bring the old <repo>/data along
+if (kept := apply_pending_restore()) is not None:  # a backup uploaded in the web UI (ADR 0017)
+    print(f"restored the uploaded backup; previous data kept in {kept}")
 config.DATA_DIR.mkdir(parents=True, exist_ok=True)
 _sqlite = config.DB_URL.startswith("sqlite")
 engine = create_engine(config.DB_URL, connect_args={"check_same_thread": False} if _sqlite else {})

@@ -14,6 +14,7 @@ from .. import case_files, config
 from ..db import get_session
 from ..models import Entity, Evidence, Note, as_utc, now
 from .cases import _case
+from ..schemas import EvidenceOut, NoteOut
 
 router = APIRouter(prefix="/api/v1/cases/{case_id}", tags=["notes"])
 CONTROL = re.compile(r"[\x00-\x1f\x7f/\\]")
@@ -41,7 +42,7 @@ def evidence_out(e: Evidence) -> dict:
             "size": e.size, "sha256": e.sha256, "created_at": as_utc(e.created_at).isoformat()}
 
 
-@router.get("/notes")
+@router.get("/notes", response_model=list[NoteOut])
 def list_notes(case_id: int, entity_id: int | None = None, db: Session = Depends(get_session)):
     """Notes of the case (newest first); with entity_id only that entity's notes."""
     _case(db, case_id)
@@ -51,7 +52,7 @@ def list_notes(case_id: int, entity_id: int | None = None, db: Session = Depends
     return [note_out(n) for n in db.scalars(q.order_by(Note.id.desc()))]
 
 
-@router.post("/notes")
+@router.post("/notes", response_model=NoteOut)
 def add_note(case_id: int, body: NoteIn, db: Session = Depends(get_session)):
     _case(db, case_id)
     _entity_check(db, case_id, body.entity_id)
@@ -62,7 +63,7 @@ def add_note(case_id: int, body: NoteIn, db: Session = Depends(get_session)):
     return note_out(n)
 
 
-@router.put("/notes/{note_id}")
+@router.put("/notes/{note_id}", response_model=NoteOut)
 def edit_note(case_id: int, note_id: int, body: NoteIn, db: Session = Depends(get_session)):
     n = db.get(Note, note_id)
     if not n or n.case_id != case_id:
@@ -97,7 +98,7 @@ def clean_filename(name: str) -> str:
     return name
 
 
-@router.get("/evidence")
+@router.get("/evidence", response_model=list[EvidenceOut])
 def list_evidence(case_id: int, entity_id: int | None = None, db: Session = Depends(get_session)):
     _case(db, case_id)
     q = select(Evidence).where(Evidence.case_id == case_id)
@@ -106,7 +107,7 @@ def list_evidence(case_id: int, entity_id: int | None = None, db: Session = Depe
     return [evidence_out(e) for e in db.scalars(q.order_by(Evidence.id.desc()))]
 
 
-@router.put("/evidence")
+@router.put("/evidence", response_model=EvidenceOut)
 async def upload_evidence(case_id: int, request: Request, filename: str = Query(..., max_length=1000),
                           entity_id: int | None = None, description: str = Query("", max_length=2000),
                           db: Session = Depends(get_session)):

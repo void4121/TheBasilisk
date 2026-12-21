@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+import json, sys
+out = next(x.split("=", 1)[1] for x in sys.argv if x.startswith("--log-json="))
+t = sys.argv[-1]
+json.dump([{"target": t, "http_status": 200, "plugins": {"Title": {"string": ["Acme Home"]}, "Apache": {"version": ["2.4.57"]},
+            "HTTPServer": {"string": ["Apache/2.4.57"]}, "WordPress": {"version": ["6.4"]}, "IP": {"string": ["192.0.2.2"]}}}], open(out, "w"))

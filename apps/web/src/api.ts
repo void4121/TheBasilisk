@@ -11,28 +11,23 @@ export type GraphViewIn = S["ViewIn"];
 export type PathResult = S["PathOut"];
 export type CaseGraph = S["CaseGraphOut"];
 export type DataInfo = Omit<S["DataInfoOut"], "usage"> & { usage: { name: string; bytes: number }[] };
-export interface TransformInfo { id: string; name: string; description: string; input_types: string[]; output_types: string[]; passive: boolean; timeout: number; needs_options: boolean }
+export type TransformInfo = S["TransformOut"];
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export type Job = Omit<S["JobOut"], "status" | "result" | "params"> & {
   status: JobStatus; // the schema only says "string"
-  params: { entity_ids?: number[]; options?: Record<string, unknown> };
+  params: { entity_ids?: number[]; options?: Record<string, unknown>; graph_id?: number | null; auto?: { rule: number; depth: number } };
   result: { entities_emitted?: number; edges_emitted?: number };
 };
 export interface JobLine { seq: number; ts: string; stream: "info" | "stdout" | "stderr" | "result"; text: string }
 export const isFinal = (s: JobStatus) => s === "succeeded" || s === "failed" || s === "cancelled";
-export interface Note { id: number; entity_id: number | null; body: string; created_at: string; updated_at: string }
-export interface EvidenceItem { id: number; entity_id: number | null; filename: string; description: string; size: number; sha256: string; created_at: string }
-export interface TimelineEvent { ts: string; kind: "entity" | "job" | "note" | "evidence"; text: string; source?: string; job_id?: number }
-export interface PluginTabInfo { id: string; title: string; component: string; placement: "case" | "global" }
-export interface PluginInfo {
-  id: string; name: string; version: string; description: string; error: string | null;
-  transforms: TransformInfo[]; tabs: PluginTabInfo[]; actions: { id: string; description: string }[]; has_settings: boolean;
-}
+export type Note = S["NoteOut"];
+export type EvidenceItem = S["EvidenceOut"];
+export type TimelineEvent = S["TimelineEventOut"];
+export type PluginTabInfo = S["PluginTabOut"];
+export type PluginInfo = S["PluginOut"];
 export type SettingValue = string | number | boolean | null;
-export interface PluginSetting {
-  key: string; label: string; type: "string" | "secret" | "bool" | "int" | "choice"; help: string;
-  default: SettingValue; choices?: string[]; value: SettingValue; is_set: boolean | null;
-}
+export type PluginSetting = S["PluginSettingOut"];
+export type AutoRule = S["AutoRuleOut"];
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api/v1${path}`, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
@@ -41,10 +36,10 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return r.json();
 }
 export const UNAUTHORIZED = "osint:unauthorized";
-export interface ToolMethod { method: "apt" | "pipx"; package: string; command: string }
-export interface ToolInfo { plugin_id: string; plugin: string; bin: string; purpose: string; path: string | null; version: string; methods: ToolMethod[] }
-export interface ToolInstall { id: number; bin: string; method: string; package: string; status: "running" | "done" | "failed"; returncode: number | null; log: string[]; command: string }
-export interface AuthStatus { auth_disabled: boolean; setup_required: boolean; user: { username: string } | null }
+export type ToolMethod = S["ToolMethodOut"];
+export type ToolInfo = S["ToolOut"];
+export type ToolInstall = S["ToolInstallOut"];
+export type AuthStatus = S["AuthStatusOut"];
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
@@ -53,7 +48,7 @@ export const api = {
   login: (username: string, password: string) => req<{ username: string }>("/auth/login", post({ username, password })),
   logout: () => req<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   changePassword: (current_password: string, new_password: string) => req<{ ok: boolean }>("/auth/password", post({ current_password, new_password })),
-  tools: () => req<{ running: ToolInstall | null; tools: ToolInfo[] }>("/tools"),
+  tools: () => req<S["ToolsOut"]>("/tools"),
   installTool: (plugin_id: string, bin: string, method: string) => req<ToolInstall>("/tools/install", post({ plugin_id, bin, method })),
   toolInstall: (id: number) => req<ToolInstall>(`/tools/installs/${id}`),
   cases: () => req<Case[]>("/cases"),
@@ -61,7 +56,7 @@ export const api = {
   updateCase: (id: number, c: Omit<Case, "id">) => req<Case>(`/cases/${id}`, { method: "PUT", body: JSON.stringify(c) }),
   graph: (id: number) => req<{ nodes: Node[]; edges: Edge[] }>(`/cases/${id}/graph`),
   addEntity: (id: number, type: string, value: string, graph_id: number | null = null) => req<Node>(`/cases/${id}/entities`, post({ type, value, graph_id })),
-  editEntity: (id: number, eid: number, patch: { value?: string; label?: string }) =>
+  editEntity: (id: number, eid: number, patch: { value?: string; label?: string; merge?: boolean }) =>
     req<Node>(`/cases/${id}/entities/${eid}`, { method: "PATCH", body: JSON.stringify(patch) }),
   graphs: (id: number) => req<CaseGraph[]>(`/cases/${id}/graphs`),
   createGraph: (id: number, name: string) => req<CaseGraph>(`/cases/${id}/graphs`, post({ name })),
@@ -73,6 +68,13 @@ export const api = {
   dataInfo: () => req<DataInfo>("/system/data"),
   writeCaseFiles: () => req<{ written: number; folder: string }>("/system/case-files", { method: "POST" }),
   backupUrl: "/api/v1/system/backup",
+  stageRestore: (file: File) => req<{ staged: boolean; bytes: number; message: string }>("/system/restore",
+    { method: "PUT", body: file, headers: { "Content-Type": "application/octet-stream" } }),
+  cancelRestore: () => req<{ staged: boolean }>("/system/restore", { method: "DELETE" }),
+  automations: (id: number) => req<AutoRule[]>(`/cases/${id}/automations`),
+  addAutomation: (id: number, entity_type: string, transform: string) => req<AutoRule>(`/cases/${id}/automations`, post({ entity_type, transform })),
+  setAutomation: (id: number, rid: number, enabled: boolean) => req<AutoRule>(`/cases/${id}/automations/${rid}`, { method: "PATCH", body: JSON.stringify({ enabled }) }),
+  deleteAutomation: (id: number, rid: number) => req<{ deleted: number }>(`/cases/${id}/automations/${rid}`, { method: "DELETE" }),
   deleteEntity: (id: number, eid: number) => req(`/cases/${id}/entities/${eid}`, { method: "DELETE" }),
   deleteEntities: (id: number, ids: number[]) => req<{ deleted: number[] }>(`/cases/${id}/entities/delete`, post({ ids })),
   notes: (id: number, entityId?: number) => req<Note[]>(`/cases/${id}/notes${entityId ? `?entity_id=${entityId}` : ""}`),
@@ -95,8 +97,6 @@ export const api = {
   pluginSettings: (id: string) => req<PluginSetting[]>(`/plugins/${id}/settings`),
   savePluginSettings: (id: string, values: Record<string, SettingValue>) =>
     req<PluginSetting[]>(`/plugins/${id}/settings`, { method: "PUT", body: JSON.stringify({ values }) }),
-  run: (id: number, transform: string, entity_ids: number[]) =>
-    req<{ entities_emitted: number; edges_emitted: number }>(`/cases/${id}/transforms/run`, post({ transform, entity_ids })),
   startJob: (id: number, transform: string, entity_ids: number[], options: Record<string, unknown> = {}, graph_id: number | null = null) =>
     req<Job>(`/cases/${id}/jobs`, post({ transform, entity_ids, options, graph_id })),
   jobs: (id: number) => req<Job[]>(`/cases/${id}/jobs`),

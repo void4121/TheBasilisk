@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import auth, config
 from ..db import SessionLocal, get_session
 from ..models import User
+from ..schemas import AuthStatusOut
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 PUBLIC = {"/api/v1/health", "/api/v1/auth/status", "/api/v1/auth/setup", "/api/v1/auth/login"}
@@ -58,7 +59,7 @@ async def auth_middleware(request: Request, call_next):
     return await call_next(request)
 
 
-@router.get("/status")
+@router.get("/status", response_model=AuthStatusOut)
 def status(request: Request, db: Session = Depends(get_session)):
     """What the UI should show: setup form, login form, or the app."""
     user = auth.session_user(db, request.cookies.get(auth.COOKIE))

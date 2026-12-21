@@ -133,6 +133,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rules */
+        get: operations["list_rules_api_v1_cases__case_id__automations_get"];
+        put?: never;
+        /**
+         * Add Rule
+         * @description Run `transform` on every NEW `entity_type` entity of this case (also those made by other rules, up to 3 steps).
+         */
+        post: operations["add_rule_api_v1_cases__case_id__automations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/automations/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Rule */
+        delete: operations["delete_rule_api_v1_cases__case_id__automations__rule_id__delete"];
+        options?: never;
+        head?: never;
+        /** Toggle Rule */
+        patch: operations["toggle_rule_api_v1_cases__case_id__automations__rule_id__patch"];
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/entities": {
         parameters: {
             query?: never;
@@ -187,8 +226,8 @@ export interface paths {
         head?: never;
         /**
          * Edit Entity
-         * @description Rename an entity: change its value and/or its display label. 409 if the new value already exists as an
-         *     entity of the same type in this case.
+         * @description Rename an entity: change its value and/or its display label. If the new value already exists as an entity
+         *     of the same type in this case: 409, or with merge=true this entity is folded into that one (returned).
          */
         patch: operations["edit_entity_api_v1_cases__case_id__entities__entity_id__patch"];
         trace?: never;
@@ -489,7 +528,9 @@ export interface paths {
         put?: never;
         /**
          * Run
-         * @description Run a transform and wait for it. Kept for simple clients; it is recorded as a job too.
+         * @deprecated
+         * @description Run a transform and wait for it (deprecated, ADR 0017: use POST /cases/{id}/jobs + the SSE stream).
+         *     Kept for scripts (curl) and tests; the UI no longer uses it. It is recorded as a job too.
          */
         post: operations["run_api_v1_cases__case_id__transforms_run_post"];
         delete?: never;
@@ -736,6 +777,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Stage Restore
+         * @description Upload a backup zip (raw body). It is checked now and applied at the next start of the platform, which keeps
+         *     the current data folder next to the restored one. API keys in the current folder are kept when the backup has none.
+         */
+        put: operations["stage_restore_api_v1_system_restore_put"];
+        post?: never;
+        /**
+         * Cancel Restore
+         * @description Forget an uploaded backup that has not been applied yet.
+         */
+        delete: operations["cancel_restore_api_v1_system_restore_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tools": {
         parameters: {
             query?: never;
@@ -826,6 +892,44 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** AuthStatusOut */
+        AuthStatusOut: {
+            /** Auth Disabled */
+            auth_disabled: boolean;
+            /** Setup Required */
+            setup_required: boolean;
+            user: components["schemas"]["AuthUserOut"] | null;
+        };
+        /** AuthUserOut */
+        AuthUserOut: {
+            /** Username */
+            username: string;
+        };
+        /** AutoRuleIn */
+        AutoRuleIn: {
+            /** Entity Type */
+            entity_type: string;
+            /** Transform */
+            transform: string;
+        };
+        /** AutoRuleOut */
+        AutoRuleOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Entity Type */
+            entity_type: string;
+            /** Id */
+            id: number;
+            /** Problem */
+            problem: string | null;
+            /** Transform */
+            transform: string;
+        };
+        /** AutoRulePatch */
+        AutoRulePatch: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /**
          * BreakOutIn
          * @description Make a new graph from these entities and everything that hangs off them in the source graph.
@@ -912,6 +1016,11 @@ export interface components {
             data_dir: string;
             /** Evidence Dir */
             evidence_dir: string;
+            /**
+             * Restore Pending
+             * @default false
+             */
+            restore_pending: boolean;
             /** Usage */
             usage: {
                 [key: string]: unknown;
@@ -949,8 +1058,30 @@ export interface components {
         EntityPatch: {
             /** Label */
             label?: string | null;
+            /**
+             * Merge
+             * @default false
+             */
+            merge: boolean;
             /** Value */
             value?: string | null;
+        };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /** Created At */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Entity Id */
+            entity_id: number | null;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
         };
         /** GraphOut */
         GraphOut: {
@@ -1029,6 +1160,19 @@ export interface components {
             /** Entity Id */
             entity_id?: number | null;
         };
+        /** NoteOut */
+        NoteOut: {
+            /** Body */
+            body: string;
+            /** Created At */
+            created_at: string;
+            /** Entity Id */
+            entity_id: number | null;
+            /** Id */
+            id: number;
+            /** Updated At */
+            updated_at: string;
+        };
         /** PasswordChange */
         PasswordChange: {
             /** Current Password */
@@ -1044,6 +1188,73 @@ export interface components {
             found: boolean;
             /** Nodes */
             nodes: number[];
+        };
+        /** PluginActionOut */
+        PluginActionOut: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+        };
+        /** PluginOut */
+        PluginOut: {
+            /** Actions */
+            actions: components["schemas"]["PluginActionOut"][];
+            /** Description */
+            description: string;
+            /** Error */
+            error: string | null;
+            /** Has Settings */
+            has_settings: boolean;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Tabs */
+            tabs: components["schemas"]["PluginTabOut"][];
+            /** Transforms */
+            transforms: components["schemas"]["TransformOut"][];
+            /** Version */
+            version: string;
+        };
+        /** PluginSettingOut */
+        PluginSettingOut: {
+            /** Choices */
+            choices?: string[] | null;
+            /** Default */
+            default?: string | number | boolean | null;
+            /**
+             * Help
+             * @default
+             */
+            help: string;
+            /** Is Set */
+            is_set: boolean | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "string" | "secret" | "bool" | "int" | "choice";
+            /** Value */
+            value: string | number | boolean | null;
+        };
+        /** PluginTabOut */
+        PluginTabOut: {
+            /** Component */
+            component: string;
+            /** Id */
+            id: string;
+            /**
+             * Placement
+             * @enum {string}
+             */
+            placement: "case" | "global";
+            /** Title */
+            title: string;
         };
         /** RunIn */
         RunIn: {
@@ -1067,6 +1278,98 @@ export interface components {
             values: {
                 [key: string]: unknown;
             };
+        };
+        /** TimelineEventOut */
+        TimelineEventOut: {
+            /** Job Id */
+            job_id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "entity" | "job" | "note" | "evidence";
+            /** Source */
+            source?: string | null;
+            /** Text */
+            text: string;
+            /** Ts */
+            ts: string;
+        };
+        /** ToolInstallOut */
+        ToolInstallOut: {
+            /** Bin */
+            bin: string;
+            /** Command */
+            command: string;
+            /** Id */
+            id: number;
+            /** Log */
+            log: string[];
+            /** Method */
+            method: string;
+            /** Package */
+            package: string;
+            /** Returncode */
+            returncode: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "failed";
+        };
+        /** ToolMethodOut */
+        ToolMethodOut: {
+            /** Command */
+            command: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "apt" | "pipx";
+            /** Package */
+            package: string;
+        };
+        /** ToolOut */
+        ToolOut: {
+            /** Bin */
+            bin: string;
+            /** Methods */
+            methods: components["schemas"]["ToolMethodOut"][];
+            /** Path */
+            path: string | null;
+            /** Plugin */
+            plugin: string;
+            /** Plugin Id */
+            plugin_id: string;
+            /** Purpose */
+            purpose: string;
+            /** Version */
+            version: string;
+        };
+        /** ToolsOut */
+        ToolsOut: {
+            running: components["schemas"]["ToolInstallOut"] | null;
+            /** Tools */
+            tools: components["schemas"]["ToolOut"][];
+        };
+        /** TransformOut */
+        TransformOut: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Input Types */
+            input_types: string[];
+            /** Name */
+            name: string;
+            /** Needs Options */
+            needs_options: boolean;
+            /** Output Types */
+            output_types: string[];
+            /** Passive */
+            passive: boolean;
+            /** Timeout */
+            timeout: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -1276,7 +1579,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AuthStatusOut"];
                 };
             };
         };
@@ -1356,6 +1659,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rules_api_v1_cases__case_id__automations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoRuleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_rule_api_v1_cases__case_id__automations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rule_api_v1_cases__case_id__automations__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    toggle_rule_api_v1_cases__case_id__automations__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoRulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoRuleOut"];
                 };
             };
             /** @description Validation Error */
@@ -1526,7 +1963,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EvidenceOut"][];
                 };
             };
             /** @description Validation Error */
@@ -1561,7 +1998,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EvidenceOut"];
                 };
             };
             /** @description Validation Error */
@@ -1964,7 +2401,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["NoteOut"][];
                 };
             };
             /** @description Validation Error */
@@ -1999,7 +2436,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["NoteOut"];
                 };
             };
             /** @description Validation Error */
@@ -2035,7 +2472,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["NoteOut"];
                 };
             };
             /** @description Validation Error */
@@ -2165,7 +2602,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TimelineEventOut"][];
                 };
             };
             /** @description Validation Error */
@@ -2444,7 +2881,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PluginOut"][];
                 };
             };
         };
@@ -2502,7 +2939,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PluginSettingOut"][];
                 };
             };
             /** @description Validation Error */
@@ -2537,7 +2974,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PluginSettingOut"][];
                 };
             };
             /** @description Validation Error */
@@ -2611,7 +3048,7 @@ export interface operations {
             };
         };
     };
-    list_tools_api_v1_tools_get: {
+    stage_restore_api_v1_system_restore_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -2627,6 +3064,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    cancel_restore_api_v1_system_restore_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_tools_api_v1_tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolsOut"];
                 };
             };
         };
@@ -2650,7 +3127,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ToolInstallOut"];
                 };
             };
             /** @description Validation Error */
@@ -2681,7 +3158,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ToolInstallOut"];
                 };
             };
             /** @description Validation Error */

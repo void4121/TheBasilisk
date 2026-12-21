@@ -12,6 +12,7 @@ import CommandPalette, { Command } from "./components/CommandPalette";
 import GraphPage from "./components/GraphPage";
 import { GraphHandle } from "./components/GraphView";
 import AccountPage from "./components/AccountPage";
+import AutomationsPage from "./components/AutomationsPage";
 import DataPage from "./components/DataPage";
 import PluginsPage from "./components/PluginsPage";
 import Sidebar, { NavGroup } from "./components/Sidebar";
@@ -20,9 +21,9 @@ import TopBar from "./components/TopBar";
 import PluginTab from "./plugin-ui/PluginTab";
 import { Icon } from "./icons";
 
-type View = "graph" | "assets" | "domains" | "notes" | "evidence" | "report" | "plugins" | "tools" | "appearance" | "account" | "data" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
-const CASE_VIEWS = ["graph", "assets", "domains", "notes", "evidence", "report"];
-const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "route" };
+type View = "graph" | "assets" | "domains" | "notes" | "evidence" | "report" | "automations" | "plugins" | "tools" | "appearance" | "account" | "data" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+const CASE_VIEWS = ["graph", "assets", "domains", "notes", "evidence", "report", "automations"];
+const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "route", recon_tools: "focus" };
 
 export default function App() {
   const [view, setViewRaw] = useStored<string>("view", "graph");
@@ -119,7 +120,8 @@ export default function App() {
       { view: "graph", label: "Graph", icon: "share", badge: graph.nodes.length ? String(graph.nodes.length) : undefined },
       { view: "assets", label: "Assets", icon: "table", badge: assetCount ? String(assetCount) : undefined },
       { view: "domains", label: "Domains", icon: "globe" },
-      { view: "notes", label: "Notes", icon: "file" }, { view: "evidence", label: "Evidence", icon: "clip" }, { view: "report", label: "Report", icon: "printer" }] },
+      { view: "notes", label: "Notes", icon: "file" }, { view: "evidence", label: "Evidence", icon: "clip" }, { view: "report", label: "Report", icon: "printer" },
+      { view: "automations", label: "Automations", icon: "activity" }] },
     { title: "Tools", items: pluginTabs.map((t) => ({ view: t.view, label: t.title, icon: TAB_ICONS[t.pluginId] ?? "wrench" })) },
   ];
 
@@ -132,6 +134,7 @@ export default function App() {
       { id: "v:notes", label: "Go to Notes", run: go("notes") },
       { id: "v:evidence", label: "Go to Evidence", run: go("evidence") },
       { id: "v:report", label: "Go to Report", run: go("report") },
+      { id: "v:automations", label: "Go to Automations (auto-run transforms)", run: go("automations") },
       { id: "v:plugins", label: "Plugins & API keys", run: go("plugins") },
       { id: "v:tools", label: "Tools & installs", run: go("tools") },
       { id: "v:appearance", label: "Appearance / theme", run: go("appearance") },
@@ -169,6 +172,7 @@ export default function App() {
     if (current && view === "domains") return <DomainsPage nodes={graph.nodes} edges={graph.edges} actions={actions} onIp={(ip) => { setAssetQuery(`ip:${ip}`); setView("assets"); }} />;
     if (current && view === "notes") return <div className="min-h-0 flex-1 overflow-auto"><NotesPage c={current} /></div>;
     if (current && view === "evidence") return <div className="min-h-0 flex-1 overflow-auto"><EvidencePage c={current} /></div>;
+    if (current && view === "automations") return <div className="min-h-0 flex-1 overflow-auto"><AutomationsPage c={current} plugins={plugins} nodes={graph.nodes} say={say} /></div>;
     if (current && view === "report") return <div className="min-h-0 flex-1 overflow-auto"><ReportPage c={current} /></div>;
     if (!current) return <NoCase onNew={() => setDialog("new")} />;
     return <GraphPage caseId={current.id} graph={shownGraph} graphs={graphs} activeGraph={activeGraph} setActiveGraph={setActiveGraph} reload={loadGraph} selected={selected} setSelected={setSelected} graphRef={graphRef}

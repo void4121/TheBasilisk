@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+import json, sys
+a = sys.argv[1:]
+targets = open(a[a.index("-l") + 1]).read().split()
+with open(a[a.index("-o") + 1], "w") as f:
+    for t in targets:
+        f.write(json.dumps({"url": f"https://{t}", "status_code": 200, "title": "Hi", "webserver": "nginx", "tech": ["Nginx", "React"], "a": ["192.0.2.9"]}) + "\n")

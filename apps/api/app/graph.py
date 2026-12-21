@@ -4,7 +4,7 @@ import ipaddress
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Edge, Entity
+from .models import Edge, Entity, Evidence, GraphMember, Note
 from .sdk import EdgeOut, EntityOut
 
 LOWERCASE_TYPES = {"domain", "host", "email", "url"}
@@ -16,7 +16,8 @@ def normalize(type_: str, value: str) -> str:
 
 
 def upsert_entity(db: Session, case_id: int, type_: str, value: str, label: str | None = None,
-                  attrs: dict | None = None, source: str = "manual") -> Entity:
+                  attrs: dict | None = None, source: str = "manual", created: set[int] | None = None) -> Entity:
+    """Find or create an entity of the case (attrs are merged). New ids are added to `created` if given."""
     value = normalize(type_, value)
     ent = db.scalar(select(Entity).where(Entity.case_id == case_id, Entity.type == type_, Entity.value == value))
     if ent is None:
@@ -24,6 +25,8 @@ def upsert_entity(db: Session, case_id: int, type_: str, value: str, label: str 
                      attrs=attrs or {}, source=source)
         db.add(ent)
         db.flush()
+        if created is not None:
+            created.add(ent.id)
     elif attrs:
         ent.attrs = {**ent.attrs, **attrs}
     return ent
@@ -76,7 +79,8 @@ def in_scope(scope_text: str, type_: str, value: str) -> bool:
     return False
 
 
-def apply_results(db: Session, case_id: int, results: list, source: str, graph_id: int | None = None) -> dict:
+def apply_results(db: Session, case_id: int, results: list, source: str, graph_id: int | None = None,
+                  created: set[int] | None = None) -> dict:
     """Upsert transform output (EntityOut/EdgeOut; anything else is ignored) and show every entity it touches
     in graph `graph_id` (the graph the job was started from; None = the main graph). Caller commits."""
     from .graphs import add_members, resolve  # graphs imports models only; local import keeps this module light
@@ -84,11 +88,11 @@ def apply_results(db: Session, case_id: int, results: list, source: str, graph_i
     touched: set[int] = set()
     for r in results:
         if isinstance(r, EntityOut):
-            touched.add(upsert_entity(db, case_id, r.type, r.value, r.label, r.attrs, source).id)
+            touched.add(upsert_entity(db, case_id, r.type, r.value, r.label, r.attrs, source, created).id)
             made_e += 1
         elif isinstance(r, EdgeOut):
-            a = upsert_entity(db, case_id, r.source_type, r.source_value, source=source)
-            b = upsert_entity(db, case_id, r.target_type, r.target_value, source=source)
+            a = upsert_entity(db, case_id, r.source_type, r.source_value, source=source, created=created)
+            b = upsert_entity(db, case_id, r.target_type, r.target_value, source=source, created=created)
             upsert_edge(db, case_id, a.id, b.id, r.type, source)
             touched |= {a.id, b.id}
             made_edges += 1
@@ -125,3 +129,33 @@ def shortest_path(db: Session, case_id: int, source_id: int, target_id: int,
                 prev[nxt] = (node, eid)
                 queue.append(nxt)
     return None
+
+
+def merge_entities(db: Session, src: Entity, dst: Entity) -> Entity:
+    """Fold `src` into `dst` (same case): links, notes, evidence and graph memberships move to `dst`, attributes are
+    merged (dst wins on conflicts), then `src` is deleted. Duplicate links and self-links are dropped. Caller commits."""
+    if src.case_id != dst.case_id or src.id == dst.id:
+        raise ValueError("can only merge two different entities of one case")
+    for e in db.scalars(select(Edge).where((Edge.source_id == src.id) | (Edge.target_id == src.id))).all():
+        a = dst.id if e.source_id == src.id else e.source_id
+        b = dst.id if e.target_id == src.id else e.target_id
+        dup = db.scalar(select(Edge.id).where(Edge.case_id == e.case_id, Edge.source_id == a, Edge.target_id == b,
+                                             Edge.type == e.type, Edge.id != e.id))
+        if a == b or dup:
+            db.delete(e)
+        else:
+            e.source_id, e.target_id = a, b
+    db.flush()
+    for n in db.scalars(select(Note).where(Note.entity_id == src.id)):
+        n.entity_id = dst.id
+    for ev in db.scalars(select(Evidence).where(Evidence.entity_id == src.id)):
+        ev.entity_id = dst.id
+    have = set(db.scalars(select(GraphMember.graph_id).where(GraphMember.entity_id == dst.id)))
+    for gid in db.scalars(select(GraphMember.graph_id).where(GraphMember.entity_id == src.id)).all():
+        if gid not in have:
+            db.add(GraphMember(graph_id=gid, entity_id=dst.id))
+    dst.attrs = {**(src.attrs or {}), **(dst.attrs or {})}
+    db.flush()
+    db.delete(src)
+    db.flush()
+    return dst

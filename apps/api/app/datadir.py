@@ -74,19 +74,50 @@ def write_backup(dest: Path, include_secrets: bool, root: Path | None = None) ->
     return dest
 
 
+def pending_restore_path(root: Path | None = None) -> Path:
+    """Where the web UI parks an uploaded backup until the next start (next to the data folder, not inside it)."""
+    root = root or config.DATA_DIR
+    return root.with_name(f"{root.name}.restore-pending.zip")
+
+
+def check_backup(archive: Path) -> None:
+    """Raise ValueError unless this is a platform backup with only safe paths."""
+    try:
+        with zipfile.ZipFile(archive) as z:
+            names = z.namelist()
+    except zipfile.BadZipFile:
+        raise ValueError("not a zip file") from None
+    if "osint.db" not in names:
+        raise ValueError("not a platform backup (no osint.db inside)")
+    for n in names:
+        if n.startswith("/") or ".." in Path(n).parts:
+            raise ValueError(f"unsafe path in backup: {n}")
+
+
+def apply_pending_restore(root: Path | None = None) -> Path | None:
+    """At startup, before the database is opened: restore a backup uploaded in the web UI. Returns the kept old
+    folder, or None when nothing was pending. A bad file is renamed to .failed and the current data is kept."""
+    pending = pending_restore_path(root)
+    if not pending.exists():
+        return None
+    try:
+        kept = restore_backup(pending, root)
+    except (OSError, ValueError) as exc:
+        pending.rename(pending.with_suffix(".failed"))
+        print(f"restore of {pending} failed, data unchanged: {exc}")
+        return None
+    pending.unlink()
+    return kept
+
+
 def restore_backup(archive: Path, root: Path | None = None) -> Path:
     """Replace the data folder with a backup zip. Run only while the server is stopped.
 
     The current folder is kept as `<name>.before-restore-<time>` next to it. Returns that path.
     """
     root = root or config.DATA_DIR
+    check_backup(archive)  # refuses absolute paths and ../ (zip slip)
     with zipfile.ZipFile(archive) as z:
-        names = z.namelist()
-        if "osint.db" not in names:
-            raise ValueError("not a platform backup (no osint.db inside)")
-        for n in names:  # refuse absolute paths and ../ (zip slip)
-            if n.startswith("/") or ".." in Path(n).parts:
-                raise ValueError(f"unsafe path in backup: {n}")
         kept = root.with_name(f"{root.name}.before-restore-{datetime.now():%Y%m%d-%H%M%S}")
         if root.exists():
             root.rename(kept)

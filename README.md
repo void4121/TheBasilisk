@@ -21,6 +21,9 @@ Forgot your password: `make reset-password u=admin`.
 - Notes and evidence files per case/entity, printable HTML / Markdown reports.
 - Maltego-style graph: entity palette (drag onto the canvas), hierarchical tree layout with orthogonal links, right-click transforms, resizable panels.
 - Several graphs per case (right-click a node → **Break out**), rename entities (double-click a node).
+- **People OSINT** (maigret, sherlock, holehe, theHarvester, phoneinfoga, Gravatar, HIBP) and **Kali recon tools**
+  (subfinder, amass, dnsrecon, whatweb, httpx, gowitness screenshots); install them from Profile → Tools & installs.
+- **Automations**: auto-run a transform on every new entity of a type (Case → Automations), scope-checked.
 - Local login. Data lives OUTSIDE the code in `~/.local/share/osint-platform/` (DB, `secrets.json`, `evidence/`,
   plugin files incl. recon-ng modules, and `cases/` = every case as plain text): updating the code keeps it.
   `make where` shows it, `make backup` / `make restore f=...` back it up (ADR 0016).

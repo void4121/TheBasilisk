@@ -104,7 +104,14 @@ function EditForm({ caseId, node, onDone, say }: { caseId: number; node: Node; o
     if (Object.keys(patch).length === 0) { onDone(false); return; }
     setBusy(true);
     try { await api.editEntity(caseId, node.id, patch); onDone(true); }
-    catch (err) { say(err instanceof Error ? err.message : String(err)); setBusy(false); }
+    catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.startsWith("this case already has") && confirm(`${msg}.\n\nMerge this entity into it? Links, notes, evidence and graph tabs move over; this one is removed.`)) {
+        try { await api.editEntity(caseId, node.id, { ...patch, merge: true }); say("Merged"); onDone(true); return; }
+        catch (e2) { say(e2 instanceof Error ? e2.message : String(e2)); }
+      } else say(msg);
+      setBusy(false);
+    }
   };
   return (
     <form onSubmit={save} className="mt-3 space-y-2 rounded-lg border border-zinc-700 bg-zinc-900 p-3" onKeyDown={(e) => { if (e.key === "Escape") onDone(false); }}>

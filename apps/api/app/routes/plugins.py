@@ -10,6 +10,7 @@ from ..db import get_session
 from ..models import Case
 from ..plugins import REGISTRY, LoadedPlugin, find_action
 from ..sdk import _RUN, RunContext
+from ..schemas import PluginOut, PluginSettingOut
 
 router = APIRouter(prefix="/api/v1", tags=["plugins"])
 ACTION_TIMEOUT = 30.0
@@ -29,7 +30,7 @@ def plugin_info(p: LoadedPlugin) -> dict:
                             "timeout": m.timeout or config.TRANSFORM_TIMEOUT, "needs_options": m.needs_options} for m, _ in p.transforms.values()]}
 
 
-@router.get("/plugins")
+@router.get("/plugins", response_model=list[PluginOut])
 def list_plugins():
     return [plugin_info(p) for p in REGISTRY.values()]
 
@@ -73,13 +74,13 @@ def _settings_view(p: LoadedPlugin) -> list[dict]:
              "is_set": spec["key"] in secrets_set if spec["type"] == "secret" else None} for spec in p.settings]
 
 
-@router.get("/plugins/{plugin_id}/settings")
+@router.get("/plugins/{plugin_id}/settings", response_model=list[PluginSettingOut])
 def get_settings(plugin_id: str):
     """The plugin's declared settings with current values. Secret values are never returned, only `is_set`."""
     return _settings_view(_plugin(plugin_id))
 
 
-@router.put("/plugins/{plugin_id}/settings")
+@router.put("/plugins/{plugin_id}/settings", response_model=list[PluginSettingOut])
 def put_settings(plugin_id: str, body: SettingsIn):
     """Update some settings. Unknown keys or bad values -> 400 and nothing is changed."""
     p = _plugin(plugin_id)

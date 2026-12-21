@@ -14,6 +14,14 @@ pages and this plugin's **Recon runner** tab. All HTTP goes through `app.sdk.fet
 | `org_domains` | passive | company → domain (confidence review) | crt.sh |
 | `footprint` | passive | domain → everything above (profile → subdomains → resolve → enrich) | all |
 | `probe` | **active** (scope-checked) | ip → port (banner, HTTP status/server/title, TLS), url, certificate, host (SANs) | the target itself |
+| `code_leaks` | passive | domain → url (code files) | GitHub code search (token), GitLab blob search (token) |
+| `hibp_domain` | passive | domain → breach (breaches OF that site) | Have I Been Pwned (keyless) |
+| `archived_documents` | passive | domain → url (PDF/Office docs, `archived` attr) | Wayback CDX |
+| `document_metadata` | passive | url (with `archived`) → person, software, company | Wayback copy + exiftool |
+| `cloud_buckets` | **active** | domain → bucket (`access`: public/private) | S3, Google Cloud Storage, Azure Blob (name guesses) |
+| `asn_neighbours` | passive | asn → asn (upstream/peer) | RIPEstat asn-neighbours |
+| `rir_org_search` | passive | company → netblock | APNIC / LACNIC / AFRINIC RDAP (best effort) |
+| `dns_history` | passive | domain/host → ip (`dns_history` attr with first/last seen) | AlienVault OTX passive DNS |
 
 Guard rails kept from ReconUI: shared-infrastructure denylist (cloud/CDN/SaaS holders are tagged `third-party`, never
 expanded, not InternetDB-queried in the pipeline); discovered assets are *candidates, not scope*; passive CPEs/CVEs are

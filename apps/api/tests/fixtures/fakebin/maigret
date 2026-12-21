@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""FAKE maigret: writes a simple JSON report like maigret 0.4 and prints found lines."""
+import json, os, sys
+a = sys.argv[1:]
+user = a[0]
+out = a[a.index("--folderoutput") + 1]
+rep = {"GitHub": {"url_user": f"https://github.com/{user}", "status": {"status": "Claimed", "site_name": "GitHub", "tags": ["coding"],
+        "ids": {"fullname": "Jane Doe", "links": "['https://janedoe.dev']", "location": "Berlin"}}},
+       "Reddit": {"url_user": f"https://reddit.com/user/{user}", "status": {"status": "Claimed", "ids": {}}},
+       "Nope": {"url_user": f"https://nope.example/{user}", "status": {"status": "Available"}}}
+open(os.path.join(out, f"report_{user}_simple.json"), "w").write(json.dumps(rep))
+print(f"[+] GitHub: https://github.com/{user}")
+print(f"[+] Keybase: https://keybase.io/{user}")

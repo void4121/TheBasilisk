@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+import os, sys
+a = sys.argv[1:]
+if a[:2] != ["scan", "single"]:
+    sys.exit(2)
+url = a[a.index("--url") + 1]; d = a[a.index("--screenshot-path") + 1]
+if url.startswith("https"):
+    sys.exit(0)  # pretend https is not reachable: no file
+open(os.path.join(d, url.replace("://", "---").replace("/", "-") + ".jpeg"), "wb").write(b"\xff\xd8\xff\xe0fakejpeg")

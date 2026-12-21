@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+import sys
+d = sys.argv[sys.argv.index("-d") + 1]
+print(f"vpn.{d} (FQDN) --> a_record --> 192.0.2.5 (IPAddress)\n{d} (FQDN) --> ns_record --> ns1.{d} (FQDN)")

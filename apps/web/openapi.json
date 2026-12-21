@@ -24,6 +24,127 @@
     "title": "ActionIn",
     "type": "object"
    },
+   "AuthStatusOut": {
+    "properties": {
+     "auth_disabled": {
+      "title": "Auth Disabled",
+      "type": "boolean"
+     },
+     "setup_required": {
+      "title": "Setup Required",
+      "type": "boolean"
+     },
+     "user": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AuthUserOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "auth_disabled",
+     "setup_required",
+     "user"
+    ],
+    "title": "AuthStatusOut",
+    "type": "object"
+   },
+   "AuthUserOut": {
+    "properties": {
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username"
+    ],
+    "title": "AuthUserOut",
+    "type": "object"
+   },
+   "AutoRuleIn": {
+    "properties": {
+     "entity_type": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Entity Type",
+      "type": "string"
+     },
+     "transform": {
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Transform",
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity_type",
+     "transform"
+    ],
+    "title": "AutoRuleIn",
+    "type": "object"
+   },
+   "AutoRuleOut": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "entity_type": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Entity Type",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "transform": {
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Transform",
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity_type",
+     "transform",
+     "id",
+     "enabled",
+     "problem"
+    ],
+    "title": "AutoRuleOut",
+    "type": "object"
+   },
+   "AutoRulePatch": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "AutoRulePatch",
+    "type": "object"
+   },
    "BreakOutIn": {
     "description": "Make a new graph from these entities and everything that hangs off them in the source graph.",
     "properties": {
@@ -209,6 +330,11 @@
       "title": "Evidence Dir",
       "type": "string"
      },
+     "restore_pending": {
+      "default": false,
+      "title": "Restore Pending",
+      "type": "boolean"
+     },
      "usage": {
       "items": {
        "additionalProperties": true,
@@ -322,6 +448,11 @@
       ],
       "title": "Label"
      },
+     "merge": {
+      "default": false,
+      "title": "Merge",
+      "type": "boolean"
+     },
      "value": {
       "anyOf": [
        {
@@ -337,6 +468,56 @@
      }
     },
     "title": "EntityPatch",
+    "type": "object"
+   },
+   "EvidenceOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "filename": {
+      "title": "Filename",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "sha256": {
+      "title": "Sha256",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "entity_id",
+     "filename",
+     "description",
+     "size",
+     "sha256",
+     "created_at"
+    ],
+    "title": "EvidenceOut",
     "type": "object"
    },
    "GraphOut": {
@@ -549,6 +730,46 @@
     "title": "NoteIn",
     "type": "object"
    },
+   "NoteOut": {
+    "properties": {
+     "body": {
+      "title": "Body",
+      "type": "string"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "entity_id",
+     "body",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "NoteOut",
+    "type": "object"
+   },
    "PasswordChange": {
     "properties": {
      "current_password": {
@@ -594,6 +815,221 @@
      "edges"
     ],
     "title": "PathOut",
+    "type": "object"
+   },
+   "PluginActionOut": {
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "description"
+    ],
+    "title": "PluginActionOut",
+    "type": "object"
+   },
+   "PluginOut": {
+    "properties": {
+     "actions": {
+      "items": {
+       "$ref": "#/components/schemas/PluginActionOut"
+      },
+      "title": "Actions",
+      "type": "array"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "has_settings": {
+      "title": "Has Settings",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "tabs": {
+      "items": {
+       "$ref": "#/components/schemas/PluginTabOut"
+      },
+      "title": "Tabs",
+      "type": "array"
+     },
+     "transforms": {
+      "items": {
+       "$ref": "#/components/schemas/TransformOut"
+      },
+      "title": "Transforms",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "version",
+     "description",
+     "error",
+     "transforms",
+     "tabs",
+     "actions",
+     "has_settings"
+    ],
+    "title": "PluginOut",
+    "type": "object"
+   },
+   "PluginSettingOut": {
+    "properties": {
+     "choices": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Choices"
+     },
+     "default": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default"
+     },
+     "help": {
+      "default": "",
+      "title": "Help",
+      "type": "string"
+     },
+     "is_set": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Set"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "string",
+       "secret",
+       "bool",
+       "int",
+       "choice"
+      ],
+      "title": "Type",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "type",
+     "value",
+     "is_set"
+    ],
+    "title": "PluginSettingOut",
+    "type": "object"
+   },
+   "PluginTabOut": {
+    "properties": {
+     "component": {
+      "title": "Component",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "placement": {
+      "enum": [
+       "case",
+       "global"
+      ],
+      "title": "Placement",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "component",
+     "placement"
+    ],
+    "title": "PluginTabOut",
     "type": "object"
    },
    "RunIn": {
@@ -646,6 +1082,281 @@
      "values"
     ],
     "title": "SettingsIn",
+    "type": "object"
+   },
+   "TimelineEventOut": {
+    "properties": {
+     "job_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job Id"
+     },
+     "kind": {
+      "enum": [
+       "entity",
+       "job",
+       "note",
+       "evidence"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "ts": {
+      "title": "Ts",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ts",
+     "kind",
+     "text"
+    ],
+    "title": "TimelineEventOut",
+    "type": "object"
+   },
+   "ToolInstallOut": {
+    "properties": {
+     "bin": {
+      "title": "Bin",
+      "type": "string"
+     },
+     "command": {
+      "title": "Command",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "log": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Log",
+      "type": "array"
+     },
+     "method": {
+      "title": "Method",
+      "type": "string"
+     },
+     "package": {
+      "title": "Package",
+      "type": "string"
+     },
+     "returncode": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Returncode"
+     },
+     "status": {
+      "enum": [
+       "running",
+       "done",
+       "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "bin",
+     "method",
+     "package",
+     "status",
+     "returncode",
+     "log",
+     "command"
+    ],
+    "title": "ToolInstallOut",
+    "type": "object"
+   },
+   "ToolMethodOut": {
+    "properties": {
+     "command": {
+      "title": "Command",
+      "type": "string"
+     },
+     "method": {
+      "enum": [
+       "apt",
+       "pipx"
+      ],
+      "title": "Method",
+      "type": "string"
+     },
+     "package": {
+      "title": "Package",
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "package",
+     "command"
+    ],
+    "title": "ToolMethodOut",
+    "type": "object"
+   },
+   "ToolOut": {
+    "properties": {
+     "bin": {
+      "title": "Bin",
+      "type": "string"
+     },
+     "methods": {
+      "items": {
+       "$ref": "#/components/schemas/ToolMethodOut"
+      },
+      "title": "Methods",
+      "type": "array"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     },
+     "plugin": {
+      "title": "Plugin",
+      "type": "string"
+     },
+     "plugin_id": {
+      "title": "Plugin Id",
+      "type": "string"
+     },
+     "purpose": {
+      "title": "Purpose",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "plugin_id",
+     "plugin",
+     "bin",
+     "purpose",
+     "path",
+     "version",
+     "methods"
+    ],
+    "title": "ToolOut",
+    "type": "object"
+   },
+   "ToolsOut": {
+    "properties": {
+     "running": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ToolInstallOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tools": {
+      "items": {
+       "$ref": "#/components/schemas/ToolOut"
+      },
+      "title": "Tools",
+      "type": "array"
+     }
+    },
+    "required": [
+     "running",
+     "tools"
+    ],
+    "title": "ToolsOut",
+    "type": "object"
+   },
+   "TransformOut": {
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "input_types": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Input Types",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "needs_options": {
+      "title": "Needs Options",
+      "type": "boolean"
+     },
+     "output_types": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Output Types",
+      "type": "array"
+     },
+     "passive": {
+      "title": "Passive",
+      "type": "boolean"
+     },
+     "timeout": {
+      "title": "Timeout",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "input_types",
+     "output_types",
+     "passive",
+     "timeout",
+     "needs_options"
+    ],
+    "title": "TransformOut",
     "type": "object"
    },
    "ValidationError": {
@@ -965,7 +1676,9 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/AuthStatusOut"
+        }
        }
       },
       "description": "Successful Response"
@@ -1090,6 +1803,211 @@
     "summary": "Update Case",
     "tags": [
      "cases"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/automations": {
+   "get": {
+    "operationId": "list_rules_api_v1_cases__case_id__automations_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AutoRuleOut"
+         },
+         "title": "Response List Rules Api V1 Cases  Case Id  Automations Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Rules",
+    "tags": [
+     "automations"
+    ]
+   },
+   "post": {
+    "description": "Run `transform` on every NEW `entity_type` entity of this case (also those made by other rules, up to 3 steps).",
+    "operationId": "add_rule_api_v1_cases__case_id__automations_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AutoRuleIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutoRuleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Rule",
+    "tags": [
+     "automations"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/automations/{rule_id}": {
+   "delete": {
+    "operationId": "delete_rule_api_v1_cases__case_id__automations__rule_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rule_id",
+      "required": true,
+      "schema": {
+       "title": "Rule Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Rule",
+    "tags": [
+     "automations"
+    ]
+   },
+   "patch": {
+    "operationId": "toggle_rule_api_v1_cases__case_id__automations__rule_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "rule_id",
+      "required": true,
+      "schema": {
+       "title": "Rule Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AutoRulePatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AutoRuleOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Toggle Rule",
+    "tags": [
+     "automations"
     ]
    }
   },
@@ -1245,7 +2163,7 @@
     ]
    },
    "patch": {
-    "description": "Rename an entity: change its value and/or its display label. 409 if the new value already exists as an\nentity of the same type in this case.",
+    "description": "Rename an entity: change its value and/or its display label. If the new value already exists as an entity\nof the same type in this case: 409, or with merge=true this entity is folded into that one (returned).",
     "operationId": "edit_entity_api_v1_cases__case_id__entities__entity_id__patch",
     "parameters": [
      {
@@ -1339,7 +2257,13 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EvidenceOut"
+         },
+         "title": "Response List Evidence Api V1 Cases  Case Id  Evidence Get",
+         "type": "array"
+        }
        }
       },
       "description": "Successful Response"
@@ -1415,7 +2339,9 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/EvidenceOut"
+        }
        }
       },
       "description": "Successful Response"
@@ -2068,7 +2994,13 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/NoteOut"
+         },
+         "title": "Response List Notes Api V1 Cases  Case Id  Notes Get",
+         "type": "array"
+        }
        }
       },
       "description": "Successful Response"
@@ -2116,7 +3048,9 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/NoteOut"
+        }
        }
       },
       "description": "Successful Response"
@@ -2222,7 +3156,9 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/NoteOut"
+        }
        }
       },
       "description": "Successful Response"
@@ -2376,7 +3312,13 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TimelineEventOut"
+         },
+         "title": "Response Get Timeline Api V1 Cases  Case Id  Timeline Get",
+         "type": "array"
+        }
        }
       },
       "description": "Successful Response"
@@ -2400,7 +3342,8 @@
   },
   "/api/v1/cases/{case_id}/transforms/run": {
    "post": {
-    "description": "Run a transform and wait for it. Kept for simple clients; it is recorded as a job too.",
+    "deprecated": true,
+    "description": "Run a transform and wait for it (deprecated, ADR 0017: use POST /cases/{id}/jobs + the SSE stream).\nKept for scripts (curl) and tests; the UI no longer uses it. It is recorded as a job too.",
     "operationId": "run_api_v1_cases__case_id__transforms_run_post",
     "parameters": [
      {
@@ -2771,7 +3714,13 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PluginOut"
+         },
+         "title": "Response List Plugins Api V1 Plugins Get",
+         "type": "array"
+        }
        }
       },
       "description": "Successful Response"
@@ -2862,7 +3811,13 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PluginSettingOut"
+         },
+         "title": "Response Get Settings Api V1 Plugins  Plugin Id  Settings Get",
+         "type": "array"
+        }
        }
       },
       "description": "Successful Response"
@@ -2911,7 +3866,13 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PluginSettingOut"
+         },
+         "title": "Response Put Settings Api V1 Plugins  Plugin Id  Settings Put",
+         "type": "array"
+        }
        }
       },
       "description": "Successful Response"
@@ -2995,6 +3956,44 @@
     ]
    }
   },
+  "/api/v1/system/restore": {
+   "delete": {
+    "description": "Forget an uploaded backup that has not been applied yet.",
+    "operationId": "cancel_restore_api_v1_system_restore_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Cancel Restore",
+    "tags": [
+     "system"
+    ]
+   },
+   "put": {
+    "description": "Upload a backup zip (raw body). It is checked now and applied at the next start of the platform, which keeps\nthe current data folder next to the restored one. API keys in the current folder are kept when the backup has none.",
+    "operationId": "stage_restore_api_v1_system_restore_put",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Stage Restore",
+    "tags": [
+     "system"
+    ]
+   }
+  },
   "/api/v1/tools": {
    "get": {
     "description": "Every tool declared by a plugin manifest, with path and version if installed.",
@@ -3003,7 +4002,9 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/ToolsOut"
+        }
        }
       },
       "description": "Successful Response"
@@ -3033,7 +4034,9 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/ToolInstallOut"
+        }
        }
       },
       "description": "Successful Response"
@@ -3073,7 +4076,9 @@
      "200": {
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/ToolInstallOut"
+        }
        }
       },
       "description": "Successful Response"

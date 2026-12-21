@@ -58,6 +58,17 @@ class GraphMember(Base):
     entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
+class AutoRule(Base):
+    """Automation (ADR 0017): when a NEW entity of `entity_type` appears in the case, run `transform` on it."""
+    __tablename__ = "auto_rules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    entity_type: Mapped[str] = mapped_column(String(40))
+    transform: Mapped[str] = mapped_column(String(200))
+    enabled: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Edge(Base):
     __tablename__ = "edges"
     __table_args__ = (UniqueConstraint("case_id", "source_id", "target_id", "type"),)

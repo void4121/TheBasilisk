@@ -1,0 +1,18 @@
+schema_version: 1
+id: people
+name: People OSINT
+version: 0.1.0
+description: Usernames, emails, phone numbers and people - maigret / sherlock (accounts on thousands of sites), holehe (where an email is registered), theHarvester (emails and names of a domain), phoneinfoga, Gravatar, Have I Been Pwned, username guesses from a name.
+entry: backend/transforms.py
+tools:
+  - {bin: maigret, pipx: maigret, version_args: ["--version"], purpose: "Accounts for a username on ~3000 sites, with profile details"}
+  - {bin: sherlock, apt: sherlock, pipx: sherlock-project, version_args: ["--version"], purpose: "Accounts for a username on ~400 sites (fast)"}
+  - {bin: holehe, pipx: holehe, purpose: "Which sites an email address is registered on"}
+  - {bin: theHarvester, apt: theharvester, version_args: ["-h"], purpose: "Emails, names and hosts of a domain from search engines"}
+  - {bin: phoneinfoga, version_args: ["version"], purpose: "Phone number details (install: github.com/sundowndev/phoneinfoga releases); without it a built-in country lookup is used"}
+settings:
+  - {key: maigret_top_sites, label: maigret - how many of the most popular sites to check, type: int, default: 500, help: "500 is a good balance; raise for more results (slower)."}
+  - {key: maigret_all_sites, label: maigret - check ALL ~3000 sites, type: bool, default: false, help: "Thorough but can take 10+ minutes per username."}
+  - {key: harvester_sources, label: theHarvester sources, type: string, default: "all", help: "'all' or a comma list, e.g. bing,crtsh,duckduckgo,hackertarget,otx,rapiddns,urlscan,yahoo. Sources that need a key you have not set in theHarvester are skipped."}
+  - {key: harvester_limit, label: theHarvester result limit per source, type: int, default: 300}
+  - {key: hibp_api_key, label: Have I Been Pwned API key, type: secret, help: "Needed for 'Email -> breaches' (haveibeenpwned.com/API/Key, paid). Domain breach lookups need no key."}

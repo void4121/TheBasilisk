@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+import json
+print(json.dumps([{"SourceFile": "x.pdf", "Author": "Jane Doe", "Creator": "Microsoft Word 2016", "LastModifiedBy": "jdoe",
+                   "Producer": "Adobe PDF Library 15.0", "Company": "Acme Corp", "Title": "Budget", "CreateDate": "2019:01:01"}]))

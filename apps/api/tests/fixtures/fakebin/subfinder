@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+import sys
+d = sys.argv[sys.argv.index("-d") + 1]
+print(f"www.{d}\napi.{d}\nnot-{d}.evil.com")

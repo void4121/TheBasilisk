@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -25,6 +26,7 @@ class EntityPatch(BaseModel):
     """Rename an entity. Omitted fields keep their value; an empty label means "show the value"."""
     value: str | None = Field(default=None, min_length=1, max_length=1000)
     label: str | None = Field(default=None, max_length=1000)
+    merge: bool = False  # the new value already exists: fold this entity into that one instead of failing (409)
 
 
 class EntityIdsIn(BaseModel):
@@ -123,3 +125,137 @@ class DataInfoOut(BaseModel):
     evidence_dir: str
     custom: bool  # set with OSINT_DATA_DIR
     usage: list[dict]  # [{"name", "bytes"}], biggest first
+    restore_pending: bool = False  # a backup was uploaded and will be restored at the next start
+
+
+class AutoRuleIn(BaseModel):
+    entity_type: str = Field(min_length=1, max_length=40)
+    transform: str = Field(min_length=3, max_length=200)  # "<plugin>.<transform>"
+
+
+class AutoRulePatch(BaseModel):
+    enabled: bool
+
+
+class AutoRuleOut(AutoRuleIn):
+    id: int
+    enabled: bool
+    problem: str | None  # why the rule can't run (e.g. its plugin is gone), or None
+
+
+# ---- response models for the remaining routes (ADR 0017): the UI's types are generated from these ----------
+class NoteOut(BaseModel):
+    id: int
+    entity_id: int | None
+    body: str
+    created_at: str
+    updated_at: str
+
+
+class EvidenceOut(BaseModel):
+    id: int
+    entity_id: int | None
+    filename: str
+    description: str
+    size: int
+    sha256: str
+    created_at: str
+
+
+class TimelineEventOut(BaseModel):
+    ts: str
+    kind: Literal["entity", "job", "note", "evidence"]
+    text: str
+    source: str | None = None
+    job_id: int | None = None
+
+
+class TransformOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    input_types: list[str]
+    output_types: list[str]
+    passive: bool
+    timeout: float
+    needs_options: bool
+
+
+class PluginTabOut(BaseModel):
+    id: str
+    title: str
+    component: str
+    placement: Literal["case", "global"]
+
+
+class PluginActionOut(BaseModel):
+    id: str
+    description: str
+
+
+class PluginOut(BaseModel):
+    id: str
+    name: str
+    version: str
+    description: str
+    error: str | None
+    transforms: list[TransformOut]
+    tabs: list[PluginTabOut]
+    actions: list[PluginActionOut]
+    has_settings: bool
+
+
+SettingValue = str | int | bool | None
+
+
+class PluginSettingOut(BaseModel):
+    key: str
+    label: str
+    type: Literal["string", "secret", "bool", "int", "choice"]
+    help: str = ""
+    default: SettingValue = None
+    choices: list[str] | None = None
+    value: SettingValue
+    is_set: bool | None  # secrets only: whether a value is stored (the value itself is never returned)
+
+
+class AuthUserOut(BaseModel):
+    username: str
+
+
+class AuthStatusOut(BaseModel):
+    auth_disabled: bool
+    setup_required: bool
+    user: AuthUserOut | None
+
+
+class ToolMethodOut(BaseModel):
+    method: Literal["apt", "pipx"]
+    package: str
+    command: str
+
+
+class ToolInstallOut(BaseModel):
+    id: int
+    bin: str
+    method: str
+    package: str
+    status: Literal["running", "done", "failed"]
+    returncode: int | None
+    log: list[str]
+    command: str
+
+
+class ToolOut(BaseModel):
+    plugin_id: str
+    plugin: str
+    bin: str
+    purpose: str
+    path: str | None
+    version: str
+    methods: list[ToolMethodOut]
+
+
+class ToolsOut(BaseModel):
+    running: ToolInstallOut | None
+    tools: list[ToolOut]

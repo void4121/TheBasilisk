@@ -4,6 +4,8 @@ name: Passive intel (ReconUI)
 version: 0.1.0
 description: Censys/Shodan-style coverage from free keyless sources - subdomains (CT logs, passive DNS, archives), DNS/mail profile, RDAP, RIPEstat, Shodan InternetDB, ARIN/RIPE org search - plus one light active probe.
 entry: backend/transforms.py
+tools:
+  - {bin: exiftool, apt: libimage-exiftool-perl, version_args: ["-ver"], purpose: "Read author/software metadata from documents"}
 ui:
   tabs:
     - {id: recon, title: Recon runner, component: ReconTab, placement: case}
@@ -12,3 +14,5 @@ settings:
   - {key: enrich_cap, label: Max IPs enriched by the footprint pipeline, type: int, default: 512}
   - {key: probe_ports, label: Active probe ports, type: string, default: "", help: "Empty = ~50 common ports. Otherwise e.g. 22,80,443,8000-8100 (max 1024)."}
   - {key: probe_timeout, label: Active probe timeout per connection (s), type: int, default: 3}
+  - {key: github_token, label: GitHub token (for code search), type: secret, help: "github.com → Settings → Developer settings → Personal access tokens (no scopes needed for public code)."}
+  - {key: gitlab_token, label: GitLab token (optional, for code search), type: secret, help: "gitlab.com → Preferences → Access tokens, scope read_api."}

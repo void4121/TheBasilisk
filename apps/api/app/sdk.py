@@ -30,6 +30,7 @@ Querying public web APIs (ADR 0013): use fetch, never your own HTTP client. It e
 retries and a per-host limit; errors are FetchError with a short message.
 
     data = await fetch("https://internetdb.shodan.io/192.0.2.1", ok_status=(200, 404))
+    pdf = await fetch("https://example.com/a.pdf", as_bytes=True)   # raw bytes, e.g. to save and run exiftool on
 """
 import re
 from contextvars import ContextVar

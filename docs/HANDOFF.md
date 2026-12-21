@@ -119,3 +119,11 @@ scrolls/fits, break out, double-click rename, Data page.
 - **Rename entities**: double-click a node / menu "Rename…" / inspector pencil (value + display name).
 Kali checks: after extracting the new code, `make run` once and confirm the old account/keys/cases are there
 (they are copied from the old `data/` folder if it is still in the project folder).
+
+## Session 6 update (Claude Code, 2026-12-21) - ADR 0017
+108 backend tests; strict TS build; Automations + Tools pages checked in headless Firefox.
+- nmap: 15 more built-in presets (web, TLS, remote access, DBs, mail, SMB, deep, quiet, firewall, root-only SYN/UDP/OS).
+- `plugins/people` and `plugins/recon_tools` (+ Screenshots tab), passive_intel extras, `fetch(as_bytes=True)`.
+- Automations (event bus), merge on rename clash, web restore (applied at next start), response models for the rest.
+- Owner: no case archive/import/export for now.
+Kali checks: install the new tools from Profile → Tools and run each transform once; report any parse problems.

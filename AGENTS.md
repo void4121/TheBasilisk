@@ -13,7 +13,7 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | add a tool integration               | `plugins/<id>/` (copy `plugins/dns_basic`)        |
 | add a transform                      | that plugin's `backend/transforms.py` (`@transform`) |
 | run an external tool (nmap, ...)     | `app.sdk.run_process(argv, allow={...})` (ADR 0002; see `plugins/nmap`) |
-| call a public web API (crt.sh, ...)  | `await app.sdk.fetch(url, ...)` (ADR 0013; see `plugins/passive_intel`) |
+| call a public web API (crt.sh, ...)  | `await app.sdk.fetch(url, ...)`, `as_bytes=True` for files (ADR 0013/0017; see `plugins/passive_intel`) |
 | declare a program a plugin needs     | manifest `tools:` (bin + apt/pipx package) → Profile → Tools installs it (ADR 0015) |
 | use a colour in the UI               | `zinc-*` = theme neutrals, `sky-*` = theme accent; raw colours in TS via `theme.ts:cssVar` (ADR 0015) |
 | add a plugin-specific UI tab         | `plugins/<id>/frontend/index.tsx` + manifest `ui:` (ADR 0004; see `plugins/dns_basic`) |
@@ -29,6 +29,8 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | know where `<data>` is               | `config.DATA_DIR` = `~/.local/share/osint-platform` (outside the repo; `make where`, ADR 0016) |
 | keep the plain-text case copy fresh  | call `case_files.touch(case_id)` after changing a case (ADR 0016) |
 | show entities in one graph of a case | `app/graphs.py` (main graph shows ungrouped entities; ADR 0016) |
+| react to new entities (auto-run)     | `app/events.py` + `app/automation.py` (rules ALWAYS start jobs via `start_transform_job`; ADR 0017) |
+| wrap a people / Kali recon tool      | `plugins/people`, `plugins/recon_tools` (parsers in `backend/parse.py`, fakes in `tests/fixtures/fakebin`) |
 | record a design decision             | `docs/adr/NNNN-title.md`                          |
 
 ## Golden rules

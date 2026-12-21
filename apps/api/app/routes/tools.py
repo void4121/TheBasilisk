@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from .. import tools
 from ..plugins import REGISTRY
+from ..schemas import ToolInstallOut, ToolsOut
 
 router = APIRouter(prefix="/api/v1/tools", tags=["tools"])
 
@@ -24,7 +25,7 @@ def _declared(plugin_id: str, bin_name: str) -> dict:
     return tool
 
 
-@router.get("")
+@router.get("", response_model=ToolsOut)
 async def list_tools():
     """Every tool declared by a plugin manifest, with path and version if installed."""
     rows = [(p, t) for p in REGISTRY.values() for t in p.tools]
@@ -41,7 +42,7 @@ async def list_tools():
     }
 
 
-@router.post("/install")
+@router.post("/install", response_model=ToolInstallOut)
 async def install(body: InstallIn):
     """Install a declared tool with its declared package (409 if another install is running)."""
     tool = _declared(body.plugin_id, body.bin)
@@ -54,7 +55,7 @@ async def install(body: InstallIn):
         raise HTTPException(409 if "running" in str(exc) else 400, str(exc))
 
 
-@router.get("/installs/{install_id}")
+@router.get("/installs/{install_id}", response_model=ToolInstallOut)
 def install_status(install_id: int):
     inst = tools.INSTALLS.get(install_id)
     if not inst:
