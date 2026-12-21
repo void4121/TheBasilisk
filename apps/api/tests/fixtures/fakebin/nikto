@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+import json, sys
+a = sys.argv[1:]
+out = a[a.index("-output") + 1]
+host = a[a.index("-h") + 1]
+doc = {"host": host, "ip": "192.0.2.2", "port": "443", "vulnerabilities": [
+  {"id": "999986", "OSVDB": "3092", "method": "GET", "url": "/admin/", "msg": "This might be interesting: admin directory"},
+  {"id": "999103", "OSVDB": "0", "method": "GET", "url": "/", "msg": "The X-Frame-Options header is not present."},
+]}
+json.dump(doc, open(out, "w"))

@@ -153,6 +153,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/attack-surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Attack Surface
+         * @description Per-domain external attack surface and the case's findings worst-first (ADR 0019).
+         */
+        get: operations["get_attack_surface_api_v1_cases__case_id__attack_surface_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/automations": {
         parameters: {
             query?: never;
@@ -371,6 +391,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/exploits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Exploits */
+        get: operations["list_exploits_api_v1_cases__case_id__exploits_get"];
+        put?: never;
+        /** Create Exploit */
+        post: operations["create_exploit_api_v1_cases__case_id__exploits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/exploits/{exploit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Exploit */
+        delete: operations["delete_exploit_api_v1_cases__case_id__exploits__exploit_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Exploit */
+        patch: operations["update_exploit_api_v1_cases__case_id__exploits__exploit_id__patch"];
         trace?: never;
     };
     "/api/v1/cases/{case_id}/graph": {
@@ -1027,6 +1083,73 @@ export interface components {
             /** Ts */
             ts: string;
         };
+        /** AssetVuln */
+        AssetVuln: {
+            /** Epss */
+            epss?: number | null;
+            /**
+             * Kev
+             * @default false
+             */
+            kev: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /**
+             * Ransomware
+             * @default false
+             */
+            ransomware: boolean;
+            /**
+             * Severity
+             * @default
+             */
+            severity: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * AttackSurfaceAsset
+         * @description One domain and everything reachable from it that makes up its external attack surface (ADR 0019).
+         */
+        AttackSurfaceAsset: {
+            /**
+             * Criticality
+             * @default
+             * @enum {string}
+             */
+            criticality: "" | "info" | "low" | "medium" | "high" | "critical";
+            domain: components["schemas"]["NodeOut"];
+            /** Hosts */
+            hosts: number;
+            /** Ips */
+            ips: number;
+            /** Services */
+            services: string[];
+            /** Software */
+            software: string[];
+            /** Urls */
+            urls: number;
+            /** Vulns */
+            vulns: components["schemas"]["AssetVuln"][];
+        };
+        /** AttackSurfaceOut */
+        AttackSurfaceOut: {
+            /** Assets */
+            assets: components["schemas"]["AttackSurfaceAsset"][];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Priority */
+            priority: components["schemas"]["AssetVuln"][];
+            /** Unassigned */
+            unassigned: number;
+        };
         /** AuthStatusOut */
         AuthStatusOut: {
             /** Auth Disabled */
@@ -1308,6 +1431,8 @@ export interface components {
          * @description Rename an entity. Omitted fields keep their value; an empty label means "show the value".
          */
         EntityPatch: {
+            /** Criticality */
+            criticality?: ("" | "info" | "low" | "medium" | "high" | "critical") | null;
             /** Label */
             label?: string | null;
             /**
@@ -1343,6 +1468,109 @@ export interface components {
             sha256: string;
             /** Size */
             size: number;
+        };
+        /**
+         * ExploitIn
+         * @description Plan / record one exploitation step (record-only; the app never launches it, ADR 0019).
+         */
+        ExploitIn: {
+            /**
+             * Candidates
+             * @default []
+             */
+            candidates: {
+                [key: string]: unknown;
+            }[];
+            /** Entity Id */
+            entity_id?: number | null;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /**
+             * Status
+             * @default planned
+             * @enum {string}
+             */
+            status: "planned" | "attempted" | "succeeded" | "failed" | "not_exploitable";
+            /**
+             * Target
+             * @default
+             */
+            target: string;
+            /**
+             * Technique
+             * @default
+             */
+            technique: string;
+            /** Title */
+            title: string;
+            /**
+             * Tool
+             * @default
+             */
+            tool: string;
+        };
+        /** ExploitOut */
+        ExploitOut: {
+            /** Candidates */
+            candidates: {
+                [key: string]: unknown;
+            }[];
+            /** Case Id */
+            case_id: number;
+            /** Created At */
+            created_at: string;
+            /** Entity Id */
+            entity_id: number | null;
+            /** Id */
+            id: number;
+            /** Operator */
+            operator: string;
+            /** Outcome */
+            outcome: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "attempted" | "succeeded" | "failed" | "not_exploitable";
+            /** Target */
+            target: string;
+            /** Technique */
+            technique: string;
+            /** Title */
+            title: string;
+            /** Tool */
+            tool: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** ExploitPatch */
+        ExploitPatch: {
+            /** Candidates */
+            candidates?: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Clear Entity
+             * @default false
+             */
+            clear_entity: boolean;
+            /** Entity Id */
+            entity_id?: number | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Status */
+            status?: ("planned" | "attempted" | "succeeded" | "failed" | "not_exploitable") | null;
+            /** Target */
+            target?: string | null;
+            /** Technique */
+            technique?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Tool */
+            tool?: string | null;
         };
         /** GraphOut */
         GraphOut: {
@@ -1449,6 +1677,12 @@ export interface components {
             attrs: {
                 [key: string]: unknown;
             };
+            /**
+             * Criticality
+             * @default
+             * @enum {string}
+             */
+            criticality: "" | "info" | "low" | "medium" | "high" | "critical";
             /** Id */
             id: number;
             /** Label */
@@ -2022,6 +2256,37 @@ export interface operations {
             };
         };
     };
+    get_attack_surface_api_v1_cases__case_id__attack_surface_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttackSurfaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_rules_api_v1_cases__case_id__automations_get: {
         parameters: {
             query?: never;
@@ -2551,6 +2816,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_exploits_api_v1_cases__case_id__exploits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploitOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_exploit_api_v1_cases__case_id__exploits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExploitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_exploit_api_v1_cases__case_id__exploits__exploit_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                exploit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_exploit_api_v1_cases__case_id__exploits__exploit_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                exploit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExploitPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploitOut"];
                 };
             };
             /** @description Validation Error */

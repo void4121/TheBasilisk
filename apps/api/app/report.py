@@ -6,8 +6,11 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import activity, dossier
-from .models import Case, Edge, Entity, Evidence, Job, Note, as_utc
+from . import activity, attack_surface, dossier
+from .models import Case, Edge, Entity, Evidence, Exploit, Job, Note, as_utc
+
+EXPLOIT_STATUS = {"planned": "planned", "attempted": "attempted", "succeeded": "SUCCEEDED", "failed": "failed",
+                  "not_exploitable": "not exploitable"}
 
 TIMELINE_LIMIT = 1000
 INTAKE_LABELS = [("client", "Client"), ("case_ref", "Reference"), ("purpose", "Purpose"), ("legal_basis", "Legal basis"),
@@ -70,7 +73,10 @@ def report_data(db: Session, case: Case, confirmed_only: bool = False) -> dict:
         subjects.append({"entity": subj, "sections": [x for x in d["sections"] if x["items"]], "ruled_out": d["ruled_out"]})
     pairs = lambda rows: [(by_id[e.source_id], e, by_id[e.target_id]) for e in rows  # noqa: E731
                           if e.source_id in by_id and e.target_id in by_id]
+    surface = attack_surface.build(db, case.id)
+    exploits = db.scalars(select(Exploit).where(Exploit.case_id == case.id).order_by(Exploit.id)).all()
     return {
+        "surface": surface, "exploits": exploits,
         "case": case, "counts": Counter(e.type for e in ents), "grouped": dict(grouped), "confirmed_only": confirmed_only,
         "intake": [(label, (case.intake or {}).get(k, "")) for k, label in INTAKE_LABELS if (case.intake or {}).get(k)],
         "subjects": subjects, "links": pairs(edges), "ruled_out": pairs(ruled_out),
@@ -109,6 +115,26 @@ def render_markdown(d: dict) -> str:
             out.append("")
         if sj["ruled_out"]:
             out += [f"{sj['ruled_out']} item(s) ruled out (see Ruled out).", ""]
+    sfc = d["surface"]
+    if sfc["assets"]:
+        out += ["## Attack surface", "", "| domain | hosts | IPs | services | URLs | software | findings | criticality |",
+                "|---|---|---|---|---|---|---|---|"]
+        out += [f"| {_md(a['domain']['value'])} | {a['hosts']} | {a['ips']} | {len(a['services'])} | {a['urls']} | "
+                f"{len(a['software'])} | {len(a['vulns'])} | {a['criticality'] or '-'} |" for a in sfc["assets"]]
+        out.append("")
+    if sfc["priority"]:
+        out += ["## Priority findings", "", "| finding | severity | EPSS | KEV | priority |", "|---|---|---|---|---|"]
+        out += [f"| {_md(v['label'])} ({_md(v['value'])}) | {v['severity'] or '-'} | "
+                f"{str(round(v['epss'] * 100, 1)) + '%' if v['epss'] is not None else '-'} | "
+                f"{'yes (ransomware)' if v['ransomware'] else 'yes' if v['kev'] else '-'} | {v['priority']} |"
+                for v in sfc["priority"][:50]]
+        out.append("")
+    if d["exploits"]:
+        out += ["## Exploitation", "", "_Record and plan only; the platform does not launch exploits._", "",
+                "| title | target | status | tool | technique | outcome |", "|---|---|---|---|---|---|"]
+        out += [f"| {_md(x.title)} | {_md(x.target)} | {EXPLOIT_STATUS.get(x.status, x.status)} | {_md(x.tool)} | "
+                f"{_md(x.technique)} | {_md(x.outcome)} |" for x in d["exploits"]]
+        out.append("")
     out += ["## Summary", ""]
     out += [f"- {t}: {n}" for t, n in sorted(d["counts"].items())] or ["- no entities"]
     out += ["", "## Entities", ""]
@@ -182,6 +208,23 @@ def render_html(d: dict) -> str:
                  e_(i["via"]["note"]), e_(i["via"]["origin"])] for i in sec["items"]]))
         if sj["ruled_out"]:
             parts.append(f"<p class=muted>{sj['ruled_out']} item(s) ruled out, see Ruled out.</p>")
+    sfc = d["surface"]
+    if sfc["assets"]:
+        parts.append("<h2>Attack surface</h2>" + table(
+            ["domain", "hosts", "IPs", "services", "URLs", "software", "findings", "criticality"],
+            [[f"<code>{e_(a['domain']['value'])}</code>", str(a["hosts"]), str(a["ips"]), str(len(a["services"])),
+              str(a["urls"]), str(len(a["software"])), str(len(a["vulns"])), e_(a["criticality"] or "-")] for a in sfc["assets"]]))
+    if sfc["priority"]:
+        parts.append("<h2>Priority findings</h2>" + table(["finding", "severity", "EPSS", "KEV", "priority"], [
+            [f"{e_(v['label'])} <code>{e_(v['value'])}</code>", e_(v["severity"] or "-"),
+             (f"{round(v['epss'] * 100, 1)}%" if v["epss"] is not None else "-"),
+             ("yes (ransomware)" if v["ransomware"] else "yes" if v["kev"] else "-"), str(v["priority"])]
+            for v in sfc["priority"][:50]]))
+    if d["exploits"]:
+        parts.append("<h2>Exploitation</h2><p class=muted>Record and plan only; the platform does not launch exploits.</p>"
+                     + table(["title", "target", "status", "tool", "technique", "outcome"],
+                             [[e_(x.title), e_(x.target), e_(EXPLOIT_STATUS.get(x.status, x.status)), e_(x.tool),
+                               e_(x.technique), e_(x.outcome)] for x in d["exploits"]]))
     parts += ["<h2>Summary</h2>" + table(["type", "count"], [[e_(t), str(n)] for t, n in sorted(d["counts"].items())]),
               "<h2>Entities</h2>"]
     for t, items in sorted(d["grouped"].items()):

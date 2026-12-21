@@ -2,6 +2,7 @@
 // selection, the transforms that apply to it, and the selected entity's notes and evidence.
 import { FormEvent, ReactNode, useMemo, useState } from "react";
 import { api, Edge, Node, TransformInfo } from "../api";
+import { CRITICALITIES, crit } from "../criticality";
 import { entityStyle } from "../entityTypes";
 import { Icon } from "../icons";
 import { btn, input, primary, sectionTitle } from "../ui";
@@ -95,6 +96,13 @@ function Details({ caseId, node, editing, setEditing, onChanged, say, onOpenDoss
           onClick={() => api.editEntity(caseId, node.id, { subject: !node.subject }).then(onChanged).catch((e) => say(String(e)))}>
           <Icon name="user" size={12} />{node.subject ? "Subject" : "Mark as subject"}</button>
         {onOpenDossier && <button className="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-200" onClick={() => onOpenDossier(node.id)}><Icon name="file" size={12} />Open dossier</button>}
+        <label className="inline-flex items-center gap-1 rounded-full border border-zinc-700 py-0.5 pl-2 pr-1" title="Asset criticality: how much a compromise of this asset matters (shown on Attack surface)">
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: crit(node.criticality).dot }} />
+          <select className="cursor-pointer bg-transparent text-xs text-zinc-300 outline-none [&>option]:bg-zinc-900"
+            value={node.criticality ?? ""} onChange={(e) => api.editEntity(caseId, node.id, { criticality: e.target.value as Node["criticality"] }).then(onChanged).catch((err) => say(String(err)))}>
+            {CRITICALITIES.map((c) => <option key={c.id} value={c.id}>{c.id ? c.label : "Criticality…"}</option>)}
+          </select>
+        </label>
       </div>
       {editing && <EditForm caseId={caseId} node={node} onDone={(changed) => { setEditing(false); if (changed) onChanged(); }} say={say} />}
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">

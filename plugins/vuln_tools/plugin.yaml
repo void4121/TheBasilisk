@@ -1,0 +1,15 @@
+schema_version: 1
+id: vuln_tools
+name: Vulnerability scanners (Kali)
+version: 0.1.0
+description: "Web and TLS vulnerability analysis as transforms - nuclei (templated checks), nikto (web server issues) and testssl.sh (TLS/SSL weaknesses). Each finding becomes a vulnerability entity you can rate and prioritise on Attack surface. ACTIVE: only on in-scope targets. searchsploit (ExploitDB) is a read-only lookup used by the Exploitation page."
+entry: backend/transforms.py
+tools:
+  - {bin: nuclei, apt: nuclei, version_args: ["-version"], purpose: "Fast templated vulnerability scanner (ProjectDiscovery). ACTIVE"}
+  - {bin: nikto, apt: nikto, version_args: ["-Version"], purpose: "Web server misconfiguration / known-issue scanner. ACTIVE"}
+  - {bin: testssl.sh, apt: testssl.sh, version_args: ["--version"], purpose: "TLS/SSL configuration and vulnerability tester (Heartbleed, ROBOT, weak ciphers...). ACTIVE"}
+  - {bin: searchsploit, apt: exploitdb, version_args: ["--help"], purpose: "Search a LOCAL copy of Exploit-DB (read-only; used to suggest candidate exploits on the Exploitation page)"}
+settings:
+  - {key: nuclei_min_severity, label: "nuclei: lowest severity to keep", type: choice, choices: ["info", "low", "medium", "high", "critical"], default: "medium"}
+  - {key: nuclei_rate_limit, label: "nuclei: max requests per second", type: int, default: 150}
+  - {key: testssl_severity, label: "testssl.sh: lowest severity to keep", type: choice, choices: ["LOW", "MEDIUM", "HIGH", "CRITICAL"], default: "MEDIUM"}

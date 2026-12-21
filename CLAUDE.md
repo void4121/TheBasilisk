@@ -35,6 +35,11 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | record who did what in a case        | `activity.log(db, case_id, action, detail, activity.actor(request))` (ADR 0018) |
 | save a web page as evidence          | `app/capture.py` + `POST /cases/{id}/captures` (ADR 0018) |
 | add a ready-made web search          | `apps/web/src/searchLinks.ts` (opens in the browser; no data brokers) |
+| wrap a vuln scanner (nuclei...)      | `plugins/vuln_tools` (ACTIVE transforms; findings become `vulnerability` entities; ADR 0019) |
+| tag an asset's criticality           | `entities.criticality` via `PATCH /cases/{id}/entities/{id}` (ADR 0019) |
+| attack-surface summary per domain    | `app/attack_surface.py` + `GET /cases/{id}/attack-surface` (ADR 0019) |
+| flag/prioritise CVEs (EPSS, KEV)     | `passive_intel.cve_enrich` (keyless FIRST.org + CISA KEV; ADR 0019) |
+| record an exploitation plan/attempt  | `app/routes/offense.py` + `exploits` table (RECORD & PLAN ONLY; ADR 0019) |
 | add a migration on an existing table | `op.add_column`, never `batch_alter_table` on referenced tables (cascade deletes! ADR 0018) |
 | record a design decision             | `docs/adr/NNNN-title.md`                          |
 

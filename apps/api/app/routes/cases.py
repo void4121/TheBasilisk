@@ -22,7 +22,7 @@ def _case(db: Session, case_id: int) -> Case:
 
 def _ent(e: Entity) -> dict:
     return {"id": e.id, "type": e.type, "value": e.value, "label": e.label, "attrs": e.attrs, "source": e.source,
-            "subject": bool(e.subject)}
+            "subject": bool(e.subject), "criticality": e.criticality or ""}
 
 
 def edge_out(e: Edge) -> dict:
@@ -104,6 +104,9 @@ def edit_entity(case_id: int, entity_id: int, body: EntityPatch, request: Reques
     if body.subject is not None and bool(ent.subject) != body.subject:
         ent.subject = body.subject
         activity.log(db, case_id, "subject", f"{'marked' if body.subject else 'unmarked'} {ent.type} {ent.value} as subject", who)
+    if body.criticality is not None and (ent.criticality or "") != body.criticality:
+        ent.criticality = body.criticality
+        activity.log(db, case_id, "criticality", f"{ent.type} {ent.value}: {body.criticality or 'cleared'}", who)
     if body.value is not None:
         value = graph.normalize(ent.type, body.value)
         if not value:

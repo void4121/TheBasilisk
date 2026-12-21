@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+import json, sys
+a = sys.argv[1:]
+out = a[a.index("-o") + 1]
+host = a[a.index("-u") + 1]
+recs = [
+  {"template-id": "CVE-2021-44228", "info": {"name": "Apache Log4j RCE", "severity": "critical",
+     "tags": ["cve", "rce"], "classification": {"cve-id": ["CVE-2021-44228"]}},
+     "host": host, "matched-at": host + "/api"},
+  {"template-id": "tech-detect:nginx", "info": {"name": "Nginx detected", "severity": "medium", "tags": ["tech"]},
+     "host": host, "matched-at": host},
+  {"template-id": "missing-security-header", "info": {"name": "Missing header", "severity": "info"}, "host": host},
+]
+with open(out, "w") as f:
+    for r in recs:
+        f.write(json.dumps(r) + "\n")

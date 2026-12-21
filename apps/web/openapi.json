@@ -52,6 +52,157 @@
     "title": "ActivityOut",
     "type": "object"
    },
+   "AssetVuln": {
+    "properties": {
+     "epss": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Epss"
+     },
+     "kev": {
+      "default": false,
+      "title": "Kev",
+      "type": "boolean"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "priority": {
+      "default": 0,
+      "title": "Priority",
+      "type": "integer"
+     },
+     "ransomware": {
+      "default": false,
+      "title": "Ransomware",
+      "type": "boolean"
+     },
+     "severity": {
+      "default": "",
+      "title": "Severity",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value",
+     "label"
+    ],
+    "title": "AssetVuln",
+    "type": "object"
+   },
+   "AttackSurfaceAsset": {
+    "description": "One domain and everything reachable from it that makes up its external attack surface (ADR 0019).",
+    "properties": {
+     "criticality": {
+      "default": "",
+      "enum": [
+       "",
+       "info",
+       "low",
+       "medium",
+       "high",
+       "critical"
+      ],
+      "title": "Criticality",
+      "type": "string"
+     },
+     "domain": {
+      "$ref": "#/components/schemas/NodeOut"
+     },
+     "hosts": {
+      "title": "Hosts",
+      "type": "integer"
+     },
+     "ips": {
+      "title": "Ips",
+      "type": "integer"
+     },
+     "services": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Services",
+      "type": "array"
+     },
+     "software": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Software",
+      "type": "array"
+     },
+     "urls": {
+      "title": "Urls",
+      "type": "integer"
+     },
+     "vulns": {
+      "items": {
+       "$ref": "#/components/schemas/AssetVuln"
+      },
+      "title": "Vulns",
+      "type": "array"
+     }
+    },
+    "required": [
+     "domain",
+     "hosts",
+     "ips",
+     "services",
+     "urls",
+     "software",
+     "vulns"
+    ],
+    "title": "AttackSurfaceAsset",
+    "type": "object"
+   },
+   "AttackSurfaceOut": {
+    "properties": {
+     "assets": {
+      "items": {
+       "$ref": "#/components/schemas/AttackSurfaceAsset"
+      },
+      "title": "Assets",
+      "type": "array"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "title": "Counts",
+      "type": "object"
+     },
+     "priority": {
+      "items": {
+       "$ref": "#/components/schemas/AssetVuln"
+      },
+      "title": "Priority",
+      "type": "array"
+     },
+     "unassigned": {
+      "title": "Unassigned",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "assets",
+     "priority",
+     "unassigned",
+     "counts"
+    ],
+    "title": "AttackSurfaceOut",
+    "type": "object"
+   },
    "AuthStatusOut": {
     "properties": {
      "auth_disabled": {
@@ -717,6 +868,25 @@
    "EntityPatch": {
     "description": "Rename an entity. Omitted fields keep their value; an empty label means \"show the value\".",
     "properties": {
+     "criticality": {
+      "anyOf": [
+       {
+        "enum": [
+         "",
+         "info",
+         "low",
+         "medium",
+         "high",
+         "critical"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Criticality"
+     },
      "label": {
       "anyOf": [
        {
@@ -816,6 +986,285 @@
      "created_at"
     ],
     "title": "EvidenceOut",
+    "type": "object"
+   },
+   "ExploitIn": {
+    "description": "Plan / record one exploitation step (record-only; the app never launches it, ADR 0019).",
+    "properties": {
+     "candidates": {
+      "default": [],
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Candidates",
+      "type": "array"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "outcome": {
+      "default": "",
+      "maxLength": 5000,
+      "title": "Outcome",
+      "type": "string"
+     },
+     "status": {
+      "default": "planned",
+      "enum": [
+       "planned",
+       "attempted",
+       "succeeded",
+       "failed",
+       "not_exploitable"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Target",
+      "type": "string"
+     },
+     "technique": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Technique",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     },
+     "tool": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Tool",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title"
+    ],
+    "title": "ExploitIn",
+    "type": "object"
+   },
+   "ExploitOut": {
+    "properties": {
+     "candidates": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Candidates",
+      "type": "array"
+     },
+     "case_id": {
+      "title": "Case Id",
+      "type": "integer"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "string"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "operator": {
+      "title": "Operator",
+      "type": "string"
+     },
+     "outcome": {
+      "title": "Outcome",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "planned",
+       "attempted",
+       "succeeded",
+       "failed",
+       "not_exploitable"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     },
+     "technique": {
+      "title": "Technique",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "tool": {
+      "title": "Tool",
+      "type": "string"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "case_id",
+     "entity_id",
+     "title",
+     "target",
+     "status",
+     "tool",
+     "technique",
+     "candidates",
+     "outcome",
+     "operator",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "ExploitOut",
+    "type": "object"
+   },
+   "ExploitPatch": {
+    "properties": {
+     "candidates": {
+      "anyOf": [
+       {
+        "items": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Candidates"
+     },
+     "clear_entity": {
+      "default": false,
+      "title": "Clear Entity",
+      "type": "boolean"
+     },
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "outcome": {
+      "anyOf": [
+       {
+        "maxLength": 5000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Outcome"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "enum": [
+         "planned",
+         "attempted",
+         "succeeded",
+         "failed",
+         "not_exploitable"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "technique": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Technique"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "tool": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tool"
+     }
+    },
+    "title": "ExploitPatch",
     "type": "object"
    },
    "GraphOut": {
@@ -1024,6 +1473,19 @@
       "additionalProperties": true,
       "title": "Attrs",
       "type": "object"
+     },
+     "criticality": {
+      "default": "",
+      "enum": [
+       "",
+       "info",
+       "low",
+       "medium",
+       "high",
+       "critical"
+      ],
+      "title": "Criticality",
+      "type": "string"
      },
      "id": {
       "title": "Id",
@@ -2228,6 +2690,49 @@
     ]
    }
   },
+  "/api/v1/cases/{case_id}/attack-surface": {
+   "get": {
+    "description": "Per-domain external attack surface and the case's findings worst-first (ADR 0019).",
+    "operationId": "get_attack_surface_api_v1_cases__case_id__attack_surface_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttackSurfaceOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Attack Surface",
+    "tags": [
+     "offense"
+    ]
+   }
+  },
   "/api/v1/cases/{case_id}/automations": {
    "get": {
     "operationId": "list_rules_api_v1_cases__case_id__automations_get",
@@ -3100,6 +3605,210 @@
     "summary": "Download Evidence",
     "tags": [
      "notes"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/exploits": {
+   "get": {
+    "operationId": "list_exploits_api_v1_cases__case_id__exploits_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExploitOut"
+         },
+         "title": "Response List Exploits Api V1 Cases  Case Id  Exploits Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Exploits",
+    "tags": [
+     "offense"
+    ]
+   },
+   "post": {
+    "operationId": "create_exploit_api_v1_cases__case_id__exploits_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExploitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExploitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Exploit",
+    "tags": [
+     "offense"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/exploits/{exploit_id}": {
+   "delete": {
+    "operationId": "delete_exploit_api_v1_cases__case_id__exploits__exploit_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "exploit_id",
+      "required": true,
+      "schema": {
+       "title": "Exploit Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Exploit",
+    "tags": [
+     "offense"
+    ]
+   },
+   "patch": {
+    "operationId": "update_exploit_api_v1_cases__case_id__exploits__exploit_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "exploit_id",
+      "required": true,
+      "schema": {
+       "title": "Exploit Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExploitPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExploitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Exploit",
+    "tags": [
+     "offense"
     ]
    }
   },

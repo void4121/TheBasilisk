@@ -5,6 +5,7 @@ import ipaddress
 import json
 import re
 import tempfile
+import time
 from pathlib import Path
 
 from app.sdk import EdgeOut, EntityOut, FetchError, LogLine, fetch, get_secret, plugin_data_dir, run_process, transform
@@ -12,7 +13,7 @@ from app.sdk import EdgeOut, EntityOut, FetchError, LogLine, fetch, get_secret, 
 from .common import check_domain, name_tokens
 
 __all__ = ["code_leaks", "hibp_domain", "archived_documents", "document_metadata", "cloud_buckets", "asn_neighbours",
-           "rir_org_search", "dns_history"]
+           "rir_org_search", "dns_history", "cve_enrich"]
 LEAK_WORDS = ["password", "secret", "api_key", "token"]
 DOC_TYPES = r"application/(pdf|msword|vnd\.openxmlformats.*|vnd\.ms-.*|vnd\.oasis\.opendocument.*)"
 BUCKET_SUFFIXES = ["", "-backup", "-backups", "-dev", "-prod", "-staging", "-test", "-assets", "-static", "-media", "-files",
@@ -268,6 +269,79 @@ async def rir_org_search(inputs, options):
                     yield EntityOut("netblock", cidr, attrs={"registry": rir, "handle": ent.get("handle")})
                     yield EdgeOut("company", name, "netblock", cidr, "owns_netblock")
             yield LogLine(f"{rir}: {len(ents)} matching organizations, {nets} networks")
+
+
+# ---- CVE prioritisation (EPSS + CISA KEV) -------------------------------------------------------------------
+CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}", re.I)
+KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+KEV_TTL = 86400  # refresh the catalog at most once a day
+
+
+async def kev_catalog() -> dict[str, dict]:
+    """CISA Known Exploited Vulnerabilities, cached in the plugin's data dir -> {CVE: {date, ransomware}}."""
+    cache = plugin_data_dir("passive_intel") / "kev.json"
+    if cache.exists() and time.time() - cache.stat().st_mtime < KEV_TTL:
+        try:
+            return json.loads(cache.read_text())
+        except ValueError:
+            pass
+    data = await fetch(KEV_URL, timeout=60, max_bytes=16 * 1024 * 1024, retries=1)
+    out = {}
+    for v in (data or {}).get("vulnerabilities", []) if isinstance(data, dict) else []:
+        cve = str(v.get("cveID", "")).upper()
+        if CVE_RE.fullmatch(cve):
+            out[cve] = {"date": v.get("dateAdded", ""),
+                        "ransomware": str(v.get("knownRansomwareCampaignUse", "")).lower() == "known"}
+    cache.write_text(json.dumps(out))
+    return out
+
+
+async def epss_scores(cves: list[str]) -> dict[str, float]:
+    """EPSS probability (0..1) per CVE from FIRST.org, batched. Missing CVEs are simply absent."""
+    scores: dict[str, float] = {}
+    for start in range(0, len(cves), 100):
+        batch = cves[start:start + 100]
+        try:
+            j = await fetch("https://api.first.org/data/v1/epss", params={"cve": ",".join(batch)}, timeout=40, retries=1)
+        except FetchError:
+            continue
+        for row in (j or {}).get("data", []) if isinstance(j, dict) else []:
+            try:
+                scores[str(row["cve"]).upper()] = float(row["epss"])
+            except (KeyError, TypeError, ValueError):
+                continue
+    return scores
+
+
+@transform(id="cve_enrich", name="Prioritise CVEs (EPSS + CISA KEV)", input_types=["vulnerability"],
+           output_types=["vulnerability"], passive=True, timeout=300,
+           description="For each CVE: EPSS exploitation probability (FIRST.org) and whether it is on CISA's Known "
+                       "Exploited Vulnerabilities list (and flagged for ransomware). Both keyless. Attack surface "
+                       "then ranks findings by this, so the ones under active exploitation sort to the top.")
+async def cve_enrich(inputs, options):
+    cves = sorted({m.group(0).upper() for e in inputs if (m := CVE_RE.search(e.value))})
+    if not cves:
+        raise ValueError("no CVE-numbered vulnerabilities selected (this enriches CVEs; run scanners first)")
+    kev, epss = await kev_catalog(), await epss_scores(cves)
+    yield LogLine(f"{len(cves)} CVEs: KEV catalog {len(kev)} entries, EPSS scored {len(epss)}", "result")
+    kevd = ransom = 0
+    for e in inputs:
+        m = CVE_RE.search(e.value)
+        if not m:
+            continue
+        cve = m.group(0).upper()
+        info = kev.get(cve)
+        attrs: dict = {}
+        if cve in epss:
+            attrs["epss"] = round(epss[cve], 5)
+            attrs["epss_pct"] = round(epss[cve] * 100, 1)
+        if info:
+            kevd += 1
+            ransom += bool(info["ransomware"])
+            attrs.update(kev=True, kev_date=info["date"], kev_ransomware=info["ransomware"])
+        if attrs:
+            yield EntityOut("vulnerability", e.value, attrs=attrs)
+    yield LogLine(f"{kevd} on CISA KEV ({ransom} used in ransomware); highest-risk CVEs are flagged on Attack surface")
 
 
 # ---- DNS history --------------------------------------------------------------------------------------------

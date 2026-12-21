@@ -38,6 +38,14 @@ def handler(req: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"entitySearchResults": [{"handle": "ACME-AP", "networks": [{"cidr0_cidrs": [{"v4prefix": "203.0.113.0", "length": 24}]}]}]})
     if host in ("rdap.lacnic.net", "rdap.afrinic.net"):
         return httpx.Response(501, json={})
+    if host == "api.first.org" and path == "/data/v1/epss":
+        asked = q.get("cve", "").split(",")
+        table = {"CVE-2021-44228": 0.975, "CVE-2016-0001": 0.004}
+        return httpx.Response(200, json={"status": "OK", "data": [{"cve": c, "epss": table[c], "percentile": 0.9}
+                                                                  for c in asked if c in table]})
+    if host == "www.cisa.gov" and path.endswith("known_exploited_vulnerabilities.json"):
+        return httpx.Response(200, json={"catalogVersion": "2026.12.21", "count": 1, "vulnerabilities": [
+            {"cveID": "CVE-2021-44228", "dateAdded": "2021-12-10", "knownRansomwareCampaignUse": "Known"}]})
     if host == "otx.alienvault.com":
         return httpx.Response(200, json={"passive_dns": [
             {"hostname": "example.org", "address": "198.51.100.7", "record_type": "A", "first": "2018-01-01", "last": "2019-01-01"},
@@ -109,3 +117,16 @@ def test_buckets_networks(client):
     job, log = run(client, cid, "passive_intel.rir_org_search", [org])
     assert job["status"] == "succeeded" and "LACNIC" in log, log
     assert graph(client, cid)[0][("netblock", "203.0.113.0/24")]["attrs"]["registry"] == "APNIC"
+
+
+def test_cve_enrich_epss_kev(client):
+    cid = case(client)
+    v1 = ent(client, cid, "vulnerability", "CVE-2021-44228")
+    v2 = ent(client, cid, "vulnerability", "CVE-2016-0001")
+    job, log = run(client, cid, "passive_intel.cve_enrich", [v1, v2])
+    assert job["status"] == "succeeded", log
+    by, _ = graph(client, cid)
+    a1 = by[("vulnerability", "CVE-2021-44228")]["attrs"]
+    assert a1["kev"] is True and a1["kev_ransomware"] is True and a1["epss_pct"] == 97.5
+    a2 = by[("vulnerability", "CVE-2016-0001")]["attrs"]
+    assert "kev" not in a2 and a2["epss_pct"] == 0.4

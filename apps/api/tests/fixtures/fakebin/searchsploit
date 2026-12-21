@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+import json, sys
+a = sys.argv[1:]
+if "--json" not in a:
+    sys.exit(2)
+terms = [t for t in a if t != "--json"]
+print(json.dumps({"SEARCH": " ".join(terms), "DB_PATH": "/usr/share/exploitdb/", "RESULTS_EXPLOIT": [
+  {"Title": "Apache Log4j 2 - RCE (log4shell)", "EDB-ID": "50592", "Date_Published": "2021-12-14",
+   "Author": "Someone", "Type": "webapps", "Platform": "java", "Path": "/usr/share/exploitdb/exploits/java/webapps/50592.py"},
+], "RESULTS_SHELLCODE": [], "RESULTS_PAPER": []}))

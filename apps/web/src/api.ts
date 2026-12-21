@@ -33,6 +33,13 @@ export type Confidence = S["EdgeOut"]["confidence"];
 export type Activity = S["ActivityOut"];
 export type Dossier = S["DossierOut"];
 export type DossierItem = S["DossierItem"];
+export type AttackSurface = S["AttackSurfaceOut"];
+export type AttackSurfaceAsset = S["AttackSurfaceAsset"];
+export type AssetVuln = S["AssetVuln"];
+export type Exploit = S["ExploitOut"];
+export type ExploitIn = S["ExploitIn"];
+export type ExploitStatus = S["ExploitOut"]["status"];
+export type ExploitCandidate = { title: string; source?: string; ref?: string; url?: string; path?: string; type?: string; platform?: string };
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api/v1${path}`, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
@@ -61,7 +68,7 @@ export const api = {
   updateCase: (id: number, c: Omit<Case, "id">) => req<Case>(`/cases/${id}`, { method: "PUT", body: JSON.stringify(c) }),
   graph: (id: number) => req<{ nodes: Node[]; edges: Edge[] }>(`/cases/${id}/graph`),
   addEntity: (id: number, type: string, value: string, graph_id: number | null = null) => req<Node>(`/cases/${id}/entities`, post({ type, value, graph_id })),
-  editEntity: (id: number, eid: number, patch: { value?: string; label?: string; merge?: boolean; subject?: boolean }) =>
+  editEntity: (id: number, eid: number, patch: { value?: string; label?: string; merge?: boolean; subject?: boolean; criticality?: Node["criticality"] }) =>
     req<Node>(`/cases/${id}/entities/${eid}`, { method: "PATCH", body: JSON.stringify(patch) }),
   addEdge: (id: number, source: number, target: number, type: string, confidence: Confidence = "", note = "") =>
     req<Edge>(`/cases/${id}/edges`, post({ source, target, type, confidence, note })),
@@ -72,6 +79,14 @@ export const api = {
   dossier: (id: number, eid: number, depth = 2, includeRuledOut = false) =>
     req<Dossier>(`/cases/${id}/subjects/${eid}/dossier?depth=${depth}&include_ruled_out=${includeRuledOut}`),
   activity: (id: number) => req<Activity[]>(`/cases/${id}/activity`),
+  attackSurface: (id: number) => req<AttackSurface>(`/cases/${id}/attack-surface`),
+  exploits: (id: number) => req<Exploit[]>(`/cases/${id}/exploits`),
+  createExploit: (id: number, body: ExploitIn) => req<Exploit>(`/cases/${id}/exploits`, post(body)),
+  updateExploit: (id: number, xid: number, patch: Partial<ExploitIn> & { clear_entity?: boolean }) =>
+    req<Exploit>(`/cases/${id}/exploits/${xid}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteExploit: (id: number, xid: number) => req<{ deleted: number }>(`/cases/${id}/exploits/${xid}`, { method: "DELETE" }),
+  pluginAction: <T>(pluginId: string, actionId: string, caseId: number | null, params: Record<string, unknown>) =>
+    req<T>(`/plugins/${pluginId}/actions/${actionId}`, post({ case_id: caseId, params })),
   capture: (id: number, url: string, entity_id: number | null, note = "") => req<EvidenceItem[]>(`/cases/${id}/captures`, post({ url, entity_id, note })),
   graphs: (id: number) => req<CaseGraph[]>(`/cases/${id}/graphs`),
   createGraph: (id: number, name: string) => req<CaseGraph>(`/cases/${id}/graphs`, post({ name })),

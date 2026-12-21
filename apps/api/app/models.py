@@ -38,6 +38,8 @@ class Entity(Base):
     attrs: Mapped[dict] = mapped_column(JSON, default=dict)
     source: Mapped[str] = mapped_column(String(200), default="manual")  # provenance: who created it
     subject: Mapped[bool] = mapped_column(default=False)  # a person/org the case is about: has a dossier (ADR 0018)
+    # analyst's asset criticality (ADR 0019): "" (unset) | info | low | medium | high | critical
+    criticality: Mapped[str] = mapped_column(String(10), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -189,3 +191,26 @@ class Activity(Base):
     actor: Mapped[str] = mapped_column(String(64), default="")   # username, "automation" or "" (auth disabled)
     action: Mapped[str] = mapped_column(String(40))              # e.g. entity.add, link.rate, capture, report
     detail: Mapped[str] = mapped_column(Text, default="")
+
+
+class Exploit(Base):
+    """An exploitation plan / record for a case (ADR 0019): RECORD & PLAN ONLY, never launched by the app.
+
+    Links a vulnerability/host to candidate exploits (searchsploit, Metasploit module names) and tracks what was
+    tried and the result. The analyst runs the actual tool in their own terminal; the app keeps the engagement
+    record so it can go in the report (chain of custody for a pentest).
+    """
+    __tablename__ = "exploits"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    entity_id: Mapped[int | None] = mapped_column(ForeignKey("entities.id", ondelete="SET NULL"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    target: Mapped[str] = mapped_column(String(500), default="")        # host / url / ip:port the plan is against
+    status: Mapped[str] = mapped_column(String(20), default="planned")  # planned|attempted|succeeded|failed|not_exploitable
+    tool: Mapped[str] = mapped_column(String(120), default="")          # e.g. metasploit, sqlmap, manual
+    technique: Mapped[str] = mapped_column(String(300), default="")     # e.g. CVE-2021-44228, MITRE ATT&CK T1190
+    candidates: Mapped[list] = mapped_column(JSON, default=list)        # [{title, source, ref, url}], e.g. from searchsploit
+    outcome: Mapped[str] = mapped_column(Text, default="")             # what happened; point at evidence rows
+    operator: Mapped[str] = mapped_column(String(64), default="")       # who is running it
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

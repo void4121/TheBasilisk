@@ -14,6 +14,8 @@ import { GraphHandle } from "./components/GraphView";
 import AccountPage from "./components/AccountPage";
 import AutomationsPage from "./components/AutomationsPage";
 import BreachesPage from "./components/BreachesPage";
+import AttackSurfacePage, { Plan } from "./components/AttackSurfacePage";
+import ExploitsPage from "./components/ExploitsPage";
 import SubjectsPage from "./components/subjects/SubjectsPage";
 import DataPage from "./components/DataPage";
 import PluginsPage from "./components/PluginsPage";
@@ -23,8 +25,8 @@ import TopBar from "./components/TopBar";
 import PluginTab from "./plugin-ui/PluginTab";
 import { Icon } from "./icons";
 
-type View = "graph" | "subjects" | "breaches" | "assets" | "domains" | "notes" | "evidence" | "report" | "automations" | "plugins" | "tools" | "appearance" | "account" | "data" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
-const CASE_VIEWS = ["graph", "subjects", "breaches", "assets", "domains", "notes", "evidence", "report", "automations"];
+type View = "graph" | "subjects" | "breaches" | "assets" | "domains" | "attack" | "exploit" | "notes" | "evidence" | "report" | "automations" | "plugins" | "tools" | "appearance" | "account" | "data" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+const CASE_VIEWS = ["graph", "subjects", "breaches", "assets", "domains", "attack", "exploit", "notes", "evidence", "report", "automations"];
 const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "route", recon_tools: "focus" };
 
 export default function App() {
@@ -44,6 +46,7 @@ export default function App() {
   const [collapsed, setCollapsed] = useStored("navCollapsed", false);
   const [dialog, setDialog] = useState<"new" | "edit" | null>(null);
   const [dossierId, setDossierId] = useState<number | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const openDossier = (id: number) => { setDossierId(id); setView("subjects"); };
   const graphRef = useRef<GraphHandle | null>(null);
 
@@ -101,6 +104,7 @@ export default function App() {
   const assetCount = graph.nodes.filter((n) => n.type === "ip").length;
   const subjectCount = graph.nodes.filter((n) => n.subject).length;
   const breachCount = graph.nodes.filter((n) => n.type === "breach").length;
+  const vulnCount = graph.nodes.filter((n) => n.type === "vulnerability").length;
   const allTransforms = plugins.flatMap((p) => p.transforms);
   const runOn = async (tid: string, ids: number[], active: boolean) => {
     if (!caseId) return;
@@ -128,6 +132,8 @@ export default function App() {
       { view: "breaches", label: "Breaches", icon: "lock", badge: breachCount ? String(breachCount) : undefined },
       { view: "assets", label: "Assets", icon: "table", badge: assetCount ? String(assetCount) : undefined },
       { view: "domains", label: "Domains", icon: "globe" },
+      { view: "attack", label: "Attack surface", icon: "shield", badge: vulnCount ? String(vulnCount) : undefined },
+      { view: "exploit", label: "Exploitation", icon: "target" },
       { view: "notes", label: "Notes", icon: "file" }, { view: "evidence", label: "Evidence", icon: "clip" }, { view: "report", label: "Report", icon: "printer" },
       { view: "automations", label: "Automations", icon: "activity" }] },
     { title: "Tools", items: pluginTabs.map((t) => ({ view: t.view, label: t.title, icon: TAB_ICONS[t.pluginId] ?? "wrench" })) },
@@ -141,6 +147,8 @@ export default function App() {
       { id: "v:breaches", label: "Go to Breaches & ransomware claims", run: go("breaches") },
       { id: "v:assets", label: "Go to Assets (host search)", run: go("assets") },
       { id: "v:domains", label: "Go to Domains", run: go("domains") },
+      { id: "v:attack", label: "Go to Attack surface (criticality, prioritised findings)", run: go("attack") },
+      { id: "v:exploit", label: "Go to Exploitation (plan & record)", run: go("exploit") },
       { id: "v:notes", label: "Go to Notes", run: go("notes") },
       { id: "v:evidence", label: "Go to Evidence", run: go("evidence") },
       { id: "v:report", label: "Go to Report", run: go("report") },
@@ -184,6 +192,10 @@ export default function App() {
       focusId={dossierId} setFocusId={setDossierId} onShow={actions.showInGraph} /></div>;
     if (current && view === "breaches") return <div className="min-h-0 flex-1 overflow-auto"><BreachesPage c={current} nodes={graph.nodes} edges={graph.edges} reload={loadGraph} say={say}
       onShow={actions.showInGraph} run={(tid, ids) => void runOn(tid, ids, false)} has={actions.has} /></div>;
+    if (current && view === "attack") return <div className="min-h-0 flex-1 overflow-auto"><AttackSurfacePage c={current} nodes={graph.nodes} say={say}
+      onShow={actions.showInGraph} onPlan={(p) => { setPlan(p); setView("exploit"); }} /></div>;
+    if (current && view === "exploit") return <div className="min-h-0 flex-1 overflow-auto"><ExploitsPage c={current} nodes={graph.nodes} say={say}
+      onShow={actions.showInGraph} prefill={plan} clearPrefill={() => setPlan(null)} /></div>;
     if (current && view === "notes") return <div className="min-h-0 flex-1 overflow-auto"><NotesPage c={current} /></div>;
     if (current && view === "evidence") return <div className="min-h-0 flex-1 overflow-auto"><EvidencePage c={current} /></div>;
     if (current && view === "automations") return <div className="min-h-0 flex-1 overflow-auto"><AutomationsPage c={current} plugins={plugins} nodes={graph.nodes} say={say} /></div>;

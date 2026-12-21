@@ -7,6 +7,8 @@ from .models import as_utc
 
 
 Confidence = Literal["", "confirmed", "likely", "possible", "ruled_out"]
+Criticality = Literal["", "info", "low", "medium", "high", "critical"]
+ExploitStatus = Literal["planned", "attempted", "succeeded", "failed", "not_exploitable"]
 
 
 class Intake(BaseModel):
@@ -44,6 +46,7 @@ class EntityPatch(BaseModel):
     label: str | None = Field(default=None, max_length=1000)
     merge: bool = False  # the new value already exists: fold this entity into that one instead of failing (409)
     subject: bool | None = None  # mark / unmark as a subject of the case (dossier, ADR 0018)
+    criticality: Criticality | None = None  # analyst's asset-criticality tag (ADR 0019)
 
 
 class EntityIdsIn(BaseModel):
@@ -82,6 +85,7 @@ class NodeOut(BaseModel):
     attrs: dict
     source: str
     subject: bool = False
+    criticality: Criticality = ""
 
 
 class EdgeOut(BaseModel):
@@ -141,6 +145,75 @@ class DossierOut(BaseModel):
     subject: NodeOut
     sections: list[DossierSection]
     ruled_out: int               # items hidden because their link is ruled out
+
+
+class ExploitIn(BaseModel):
+    """Plan / record one exploitation step (record-only; the app never launches it, ADR 0019)."""
+    title: str = Field(min_length=1, max_length=300)
+    entity_id: int | None = None            # the vulnerability / host / service it targets
+    target: str = Field("", max_length=500)
+    status: ExploitStatus = "planned"
+    tool: str = Field("", max_length=120)
+    technique: str = Field("", max_length=300)
+    candidates: list[dict] = []             # [{title, source, ref, url}], e.g. from searchsploit
+    outcome: str = Field("", max_length=5000)
+
+
+class ExploitPatch(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=300)
+    entity_id: int | None = None
+    clear_entity: bool = False              # detach from the entity (entity_id alone cannot express "none")
+    target: str | None = Field(None, max_length=500)
+    status: ExploitStatus | None = None
+    tool: str | None = Field(None, max_length=120)
+    technique: str | None = Field(None, max_length=300)
+    candidates: list[dict] | None = None
+    outcome: str | None = Field(None, max_length=5000)
+
+
+class ExploitOut(BaseModel):
+    id: int
+    case_id: int
+    entity_id: int | None
+    title: str
+    target: str
+    status: ExploitStatus
+    tool: str
+    technique: str
+    candidates: list[dict]
+    outcome: str
+    operator: str
+    created_at: str
+    updated_at: str
+
+
+class AssetVuln(BaseModel):
+    value: str                 # the CVE / finding id
+    label: str
+    severity: str = ""         # critical|high|medium|low|info (from the scanner or derived from EPSS/KEV)
+    epss: float | None = None  # 0..1 probability of exploitation in the next 30 days (FIRST.org)
+    kev: bool = False          # on CISA's Known Exploited Vulnerabilities list
+    ransomware: bool = False   # KEV: known ransomware campaign use
+    priority: int = 0          # 0..100 ranking used to sort findings (KEV + EPSS + severity)
+
+
+class AttackSurfaceAsset(BaseModel):
+    """One domain and everything reachable from it that makes up its external attack surface (ADR 0019)."""
+    domain: NodeOut
+    hosts: int
+    ips: int
+    services: list[str]        # "203.0.113.10:443/tcp (https)" style
+    urls: int
+    software: list[str]
+    vulns: list[AssetVuln]
+    criticality: Criticality = ""   # highest criticality tag among the domain's assets
+
+
+class AttackSurfaceOut(BaseModel):
+    assets: list[AttackSurfaceAsset]
+    priority: list[AssetVuln]       # the whole case's findings, worst first
+    unassigned: int                 # entities not reachable from any domain (shown as a hint)
+    counts: dict[str, int]          # criticality tag -> number of assets tagged
 
 
 class GraphOut(BaseModel):

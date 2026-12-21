@@ -87,3 +87,30 @@ def test_0008_upgrades_a_database_with_data():
     out = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert out.stdout.split() == ["{}", "0", "''", "{}"]
+
+
+def test_0009_upgrades_a_database_with_data():
+    """An install at 0008 upgrades to the vuln/exploit schema (ADR 0019); existing links survive the ADD COLUMN."""
+    script = (
+        "from alembic import command\n"
+        "from alembic.config import Config\n"
+        "from sqlalchemy import text\n"
+        "from app.db import MIGRATIONS_DIR, engine, init_db\n"
+        "cfg = Config(); cfg.set_main_option('script_location', str(MIGRATIONS_DIR))\n"
+        "with engine.begin() as conn:\n"
+        "    cfg.attributes['connection'] = conn\n"
+        "    command.upgrade(cfg, '0008')\n"
+        "    conn.execute(text(\"insert into cases (id, name, description, scope, intake, created_at) values (1, 'c', '', '', '{}', '2026-01-01')\"))\n"
+        "    for i, v in ((1, 'a.com'), (2, 'b.com')):\n"
+        "        conn.execute(text(f\"insert into entities (id, case_id, type, value, label, attrs, source, subject, created_at) values ({i}, 1, 'domain', '{v}', '', '{{}}', 'm', 0, '2026-01-01')\"))\n"
+        "    conn.execute(text(\"insert into edges (case_id, source_id, target_id, type, source, confidence, note, created_at) values (1, 1, 2, 'x', 'm', '', '', '2026-01-01')\"))\n"
+        "init_db()\n"
+        "with engine.connect() as c:\n"
+        "    print(repr(c.execute(text('select criticality from entities')).scalar()),\n"
+        "          c.execute(text('select count(*) from edges')).scalar(),\n"
+        "          c.execute(text('select count(*) from exploits')).scalar())\n"
+    )
+    env = {**os.environ, "OSINT_DATA_DIR": tempfile.mkdtemp(), "PYTHONPATH": "."}
+    out = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.split() == ["''", "1", "0"]  # criticality defaults '', the edge survived, exploits table exists

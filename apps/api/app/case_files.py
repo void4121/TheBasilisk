@@ -87,6 +87,24 @@ def render_text(d: dict, graphs: list[tuple[CaseGraph, list[int]]], folder: Path
         links = [(a, e, z) for a, e, z in d["links"] if a.id in shown and z.id in shown]
         out += ["", f"LINKS ({len(links)})", *(f"  {a.value}  --{e.type}-->  {z.value}" + (f"  [{e.confidence}]" if e.confidence else "")
                                                + (f"  {e.note}" if e.note else "") for a, e, z in links), ""]
+    sfc = d["surface"]
+    if sfc["priority"]:
+        out += [rule, "PRIORITY FINDINGS (worst first)", rule, ""]
+        for v in sfc["priority"][:50]:
+            flags = (["KEV-ransomware" if v["ransomware"] else "KEV"] if v["kev"] else []) + \
+                    ([f"EPSS {round(v['epss'] * 100, 1)}%"] if v["epss"] is not None else [])
+            out.append(f"  [{v['priority']:>3}] {v['value']:<22} {(v['severity'] or '-'):<9} {v['label']}"
+                       + (f"  ({', '.join(flags)})" if flags else ""))
+        out.append("")
+    if d["exploits"]:
+        out += [rule, "EXPLOITATION (record & plan only; the app never launches exploits)", rule, ""]
+        for x in d["exploits"]:
+            out.append(f"  [{x.status}] {x.title}" + (f"  target={x.target}" if x.target else "") + (f"  tool={x.tool}" if x.tool else ""))
+            if x.technique:
+                out.append(f"      technique: {x.technique}")
+            if x.outcome:
+                out.append(f"      outcome: {x.outcome}")
+        out.append("")
     out += [rule, "NOTES", rule]
     for n, e in d["notes"]:
         out += ["", f"--- {report._ts(n.created_at)[:16]}" + (f" about {e.type} {e.value}" if e else ""), n.body]
@@ -120,8 +138,8 @@ def export_case(db: Session, case_id: int) -> Path | None:
     ents = [e for items in d["grouped"].values() for e in items]
     files = {
         "case.txt": render_text(d, graphs, folder),
-        "entities.csv": _csv([["id", "type", "value", "label", "source", "graphs", "attrs"]] +
-                             [[e.id, e.type, e.value, e.label, e.source, "; ".join(in_graphs[e.id]), json.dumps(e.attrs)] for e in ents]),
+        "entities.csv": _csv([["id", "type", "value", "label", "source", "criticality", "graphs", "attrs"]] +
+                             [[e.id, e.type, e.value, e.label, e.source, e.criticality, "; ".join(in_graphs[e.id]), json.dumps(e.attrs)] for e in ents]),
         "links.csv": _csv([["from_type", "from", "link", "to_type", "to", "confidence", "note"]] +
                           [[a.type, a.value, e.type, z.type, z.value, e.confidence, e.note] for a, e, z in d["links"] + d["ruled_out"]]),
         "report.md": report.render_markdown(d),
