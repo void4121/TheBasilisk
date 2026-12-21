@@ -37,7 +37,7 @@ export default function CommandPalette({ commands }: { commands: Command[] }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24" onClick={() => setOpen(false)}>
+    <div role="dialog" className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24" onClick={() => setOpen(false)}>
       <div className="w-[36rem] overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <input ref={box} className="w-full border-b border-zinc-800 bg-transparent px-4 py-3 outline-none" placeholder="Type a command, case or entity…"
           value={query} onChange={(e) => { setQuery(e.target.value); setIndex(0); }} onKeyDown={onKey} />

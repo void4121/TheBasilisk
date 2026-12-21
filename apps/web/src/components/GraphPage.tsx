@@ -7,7 +7,7 @@ import { Icon } from "../icons";
 import { iconBtn, input } from "../ui";
 import EntityPalette, { DRAG_MIME } from "./EntityPalette";
 import GraphToolbar, { TypeLegend } from "./GraphToolbar";
-import GraphView, { EdgeStyle, GraphHandle, LayoutName } from "./GraphView";
+import GraphView, { DragMode, EdgeStyle, GraphHandle, LayoutName } from "./GraphView";
 import Inspector, { RunnableTransform } from "./Inspector";
 import JobsPanel from "./JobsPanel";
 import { MenuItem, MenuLabel, MenuSep, menuBox, useOutside } from "./Menu";
@@ -44,6 +44,7 @@ export default function GraphPage(p: Props) {
   const [layout, setLayout] = useStored<LayoutName>("layout", "tree-lr");
   const [edgeStyle, setEdgeStyle] = useStored<EdgeStyle>("edgeStyle", "auto");
   const [edgeLabels, setEdgeLabels] = useStored("edgeLabels", false);
+  const [mode, setMode] = useStored<DragMode>("dragMode", "select");
   const [hiddenTypes, setHiddenTypes] = useState<string[]>([]);
   const [highlight, setHighlight] = useState<{ nodes: number[]; edges: number[] } | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -83,7 +84,8 @@ export default function GraphPage(p: Props) {
             <div className="min-w-0 flex-1">
               <GraphToolbar caseId={caseId} nodes={graph.nodes} selected={selected} graph={graphRef} hiddenTypes={hiddenTypes} setHiddenTypes={setHiddenTypes}
                 highlight={highlight !== null} setHighlight={setHighlight} say={say} layout={layout} setLayout={setLayout}
-                edgeStyle={edgeStyle} setEdgeStyle={setEdgeStyle} edgeLabels={edgeLabels} setEdgeLabels={setEdgeLabels} />
+                edgeStyle={edgeStyle} setEdgeStyle={setEdgeStyle} edgeLabels={edgeLabels} setEdgeLabels={setEdgeLabels}
+                mode={mode} setMode={setMode} onDelete={p.onDelete} />
             </div>
             <button className={`${iconBtn} m-1 shrink-0 -scale-x-100`} onClick={() => setInspOpen(!inspOpen)} title={inspOpen ? "Hide inspector" : "Show inspector"}><Icon name="sidebar" size={15} /></button>
           </div>
@@ -92,7 +94,7 @@ export default function GraphPage(p: Props) {
             onDragLeave={() => setDragOver(false)} onDrop={onDrop} onContextMenu={(e) => e.preventDefault()}>
             <GraphView ref={graphRef} nodes={graph.nodes} edges={graph.edges} selected={selected} onSelect={p.setSelected}
               onContext={(id, x, y) => setMenu({ id, x, y })} hiddenTypes={hiddenTypes} highlight={highlight}
-              layout={layout} edgeStyle={edgeStyle} edgeLabels={edgeLabels} />
+              layout={layout} edgeStyle={edgeStyle} edgeLabels={edgeLabels} mode={mode} onDeleteKey={p.onDelete} onModeKey={setMode} />
             <TypeLegend nodes={graph.nodes} hiddenTypes={hiddenTypes} setHiddenTypes={setHiddenTypes} />
             {graph.nodes.length === 0 && <EmptyState />}
             {pending && <DropInput pending={pending} onCancel={() => setPending(null)}

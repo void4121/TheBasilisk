@@ -142,7 +142,8 @@ function Overview({ nodes, onSelectType }: { nodes: Node[]; onSelectType: (t: st
       <div className="flex flex-wrap gap-1.5">{counts.map(([t, n]) => <TypeChip key={t} type={t} count={n} onClick={() => onSelectType(t)} />)}</div>
       <div className="mt-6 space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 text-xs leading-5 text-zinc-400">
         <div className="font-medium text-zinc-300">Tips</div>
-        <p>Click a node to inspect it. Shift-click, or Shift-drag a box, to select several.</p>
+        <p>Click a node to inspect it. In <b>Select</b> mode drag a box on empty canvas to select several (Shift-click adds); drag any selected node to move them all. <b>Delete</b> removes the selection.</p>
+        <p>Zoom with the wheel, pan with the middle mouse button or Space+drag. Keys: V select, H pan, Ctrl+A all, Esc clear, 0 fit, +/- zoom.</p>
         <p>Right-click a node to run a transform on it.</p>
         <p>Ctrl+K searches entities, cases and commands.</p>
       </div>

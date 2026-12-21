@@ -150,6 +150,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/entities/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Entities
+         * @description Delete many entities of one case (with their edges, notes) in one transaction. Ids from other cases or
+         *     that no longer exist are ignored; returns the ids actually deleted.
+         */
+        post: operations["delete_entities_api_v1_cases__case_id__entities_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/entities/{entity_id}": {
         parameters: {
             query?: never;
@@ -644,6 +665,11 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** EntityIdsIn */
+        EntityIdsIn: {
+            /** Ids */
+            ids: number[];
+        };
         /** EntityIn */
         EntityIn: {
             /** Type */
@@ -1079,6 +1105,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_entities_api_v1_cases__case_id__entities_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityIdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

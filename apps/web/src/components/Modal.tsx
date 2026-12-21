@@ -10,7 +10,7 @@ export default function Modal({ title, onClose, children, width = "w-[34rem]" }:
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-20 backdrop-blur-[2px]" onMouseDown={onClose}>
+    <div role="dialog" className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-20 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div className={`${width} max-w-[95vw] rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl`} onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center border-b border-zinc-800 px-5 py-3">
           <h2 className="font-semibold">{title}</h2>

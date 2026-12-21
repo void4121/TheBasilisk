@@ -54,6 +54,7 @@ export const api = {
   graph: (id: number) => req<{ nodes: Node[]; edges: Edge[] }>(`/cases/${id}/graph`),
   addEntity: (id: number, type: string, value: string) => req<Node>(`/cases/${id}/entities`, post({ type, value })),
   deleteEntity: (id: number, eid: number) => req(`/cases/${id}/entities/${eid}`, { method: "DELETE" }),
+  deleteEntities: (id: number, ids: number[]) => req<{ deleted: number[] }>(`/cases/${id}/entities/delete`, post({ ids })),
   notes: (id: number, entityId?: number) => req<Note[]>(`/cases/${id}/notes${entityId ? `?entity_id=${entityId}` : ""}`),
   addNote: (id: number, body: string, entity_id: number | null) => req<Note>(`/cases/${id}/notes`, post({ body, entity_id })),
   deleteNote: (id: number, noteId: number) => req(`/cases/${id}/notes/${noteId}`, { method: "DELETE" }),

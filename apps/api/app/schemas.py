@@ -20,6 +20,10 @@ class EntityIn(BaseModel):
     value: str = Field(min_length=1, max_length=1000)
 
 
+class EntityIdsIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=10000)
+
+
 class RunIn(BaseModel):
     transform: str  # "<plugin_id>.<transform_id>"
     entity_ids: list[int]

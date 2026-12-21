@@ -14,6 +14,7 @@
 - Typed API client, command palette, saved graph views, path finding (ADR 0010).
 
 - UI redesign (ADR 0011), OpenVAS plugin (ADR 0012), `app.sdk.fetch` + ReconUI merged as `passive_intel`, Assets and Domains pages (ADR 0013).
+- Graph Select/Pan modes, own wheel zoom, keyboard shortcuts, bulk delete (ADR 0014).
 
 ## Next (suggestions, not agreed yet)
 1. Verify recon-ng against the real tool on Kali; fix any CLI/schema differences in `plugins/recon_ng/backend/`.

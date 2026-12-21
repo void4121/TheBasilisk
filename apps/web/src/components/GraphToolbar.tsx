@@ -4,7 +4,7 @@ import { api, GraphViewSaved, Node } from "../api";
 import { entityStyle } from "../entityTypes";
 import { Icon } from "../icons";
 import { iconBtn, input } from "../ui";
-import { EDGE_STYLES, EdgeStyle, GraphHandle, LAYOUTS, LayoutName, Viewport } from "./GraphView";
+import { DragMode, EDGE_STYLES, EdgeStyle, GraphHandle, LAYOUTS, LayoutName, Viewport } from "./GraphView";
 
 interface Props {
   caseId: number;
@@ -22,7 +22,12 @@ interface Props {
   setEdgeStyle: (e: EdgeStyle) => void;
   edgeLabels: boolean;
   setEdgeLabels: (b: boolean) => void;
+  mode: DragMode;
+  setMode: (m: DragMode) => void;
+  onDelete: () => void;
 }
+
+const seg = (on: boolean) => `inline-flex items-center gap-1 rounded px-2 py-1 ${on ? "bg-sky-600 text-white" : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"}`;
 
 const sel = `${input} py-1 pl-1.5 pr-1 text-xs`;
 const Sep = () => <div className="mx-1 h-5 w-px bg-zinc-800" />;
@@ -63,6 +68,15 @@ export default function GraphToolbar(p: Props) {
 
   return (
     <div className="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap px-1 py-1.5 text-xs">
+      <div className="flex rounded-md border border-zinc-800 bg-zinc-900 p-0.5">
+        <button className={seg(p.mode === "select")} onClick={() => p.setMode("select")} title="Select (V): drag on empty canvas draws a selection box. Middle mouse or Space+drag pans.">
+          <Icon name="cursor" size={13} />Select</button>
+        <button className={seg(p.mode === "pan")} onClick={() => p.setMode("pan")} title="Pan (H): drag moves the view. Shift+drag still draws a selection box.">
+          <Icon name="hand" size={13} />Pan</button>
+      </div>
+      <button className={`${iconBtn} ${selected.length ? "text-red-300" : ""}`} onClick={p.onDelete} disabled={selected.length === 0}
+        title="Delete the selected entities (Delete key)"><Icon name="trash" size={14} />{selected.length > 1 && <span className="ml-1">{selected.length}</span>}</button>
+      <Sep />
       <label className="flex items-center gap-1.5 text-zinc-500" title="Layout"><Icon name="share" size={14} />
         <select className={sel} value={p.layout} onChange={(e) => p.setLayout(e.target.value as LayoutName)}>
           {LAYOUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -76,9 +90,10 @@ export default function GraphToolbar(p: Props) {
       <label className="flex cursor-pointer items-center gap-1 text-zinc-400"><input type="checkbox" checked={p.edgeLabels} onChange={(e) => p.setEdgeLabels(e.target.checked)} />Labels</label>
       <button className={iconBtn} onClick={() => graph.current?.relayout()} title="Re-run layout"><Icon name="play" size={13} /></button>
       <Sep />
-      <button className={iconBtn} onClick={() => graph.current?.zoomBy(1 / 1.25)} title="Zoom out"><Icon name="minus" size={15} /></button>
-      <button className={iconBtn} onClick={() => graph.current?.zoomBy(1.25)} title="Zoom in"><Icon name="plus" size={15} /></button>
-      <button className={iconBtn} onClick={() => graph.current?.fit()} title="Fit to screen"><Icon name="fit" size={15} /></button>
+      <button className={iconBtn} onClick={() => graph.current?.zoomBy(1 / 1.25)} title="Zoom out (-)"><Icon name="minus" size={15} /></button>
+      <button className={iconBtn} onClick={() => graph.current?.zoomBy(1.25)} title="Zoom in (+)"><Icon name="plus" size={15} /></button>
+      <button className={iconBtn} onClick={() => graph.current?.fit()} title="Fit to screen (0)"><Icon name="fit" size={15} /></button>
+      <button className={iconBtn} onClick={() => graph.current?.zoomToSelection()} disabled={selected.length === 0} title="Zoom to selection"><Icon name="focus" size={15} /></button>
       <Sep />
       <select className={sel} value="" onChange={(e) => open(e.target.value)} title="Saved views (positions, zoom, hidden types)">
         <option value="">Views…</option>

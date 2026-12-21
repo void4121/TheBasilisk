@@ -8,6 +8,8 @@ import { treeLayout } from "./treeLayout";
 
 export type LayoutName = "tree-lr" | "tree-tb" | "organic" | "circle" | "concentric" | "grid";
 export type EdgeStyle = "auto" | "straight" | "orthogonal" | "curved";
+/** select: a drag on empty canvas draws a selection box; pan: it moves the view. Middle mouse / Space always pan. */
+export type DragMode = "select" | "pan";
 export const LAYOUTS: [LayoutName, string][] = [
   ["tree-lr", "Tree →"], ["tree-tb", "Tree ↓"], ["organic", "Organic"],
   ["circle", "Circular"], ["concentric", "Concentric"], ["grid", "Block"],
@@ -29,6 +31,8 @@ export interface GraphHandle {
   /** Place a node that is about to appear at this model position instead of re-running the layout. */
   pin: (id: number, pos: { x: number; y: number }) => void;
   selectType: (type: string) => void;
+  selectAll: () => void;
+  zoomToSelection: () => void;
 }
 
 interface Props {
@@ -42,7 +46,18 @@ interface Props {
   layout: LayoutName;
   edgeStyle: EdgeStyle;
   edgeLabels: boolean;
+  mode: DragMode;
+  /** Keyboard: Delete/Backspace on the canvas. */
+  onDeleteKey?: () => void;
+  /** Keyboard: V / H switch the drag mode. */
+  onModeKey?: (m: DragMode) => void;
 }
+
+/** True while the user types somewhere, so graph shortcuts must not fire. */
+const typing = () => {
+  const a = document.activeElement as HTMLElement | null;
+  return !!a && (a.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(a.tagName));
+};
 
 const MAX_FIT_ZOOM = 1.15; // a single node must not fill the screen
 
@@ -77,7 +92,7 @@ function curve(layout: LayoutName, style: EdgeStyle): { curve: Curve; dir: TaxiD
 }
 
 const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
-  { nodes, edges, selected, onSelect, onContext, hiddenTypes = [], highlight = null, layout, edgeStyle, edgeLabels }, ref) {
+  { nodes, edges, selected, onSelect, onContext, hiddenTypes = [], highlight = null, layout, edgeStyle, edgeLabels, mode, onDeleteKey, onModeKey }, ref) {
   const el = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
   const pins = useRef(new Map<string, { x: number; y: number }>());
@@ -87,6 +102,8 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
   select.current = onSelect;
   const context = useRef(onContext);
   context.current = onContext;
+  const keys = useRef({ onDeleteKey, onModeKey, mode });
+  keys.current = { onDeleteKey, onModeKey, mode };
 
   const fitClamped = (anchor: { x: number; y: number } | null = null, minZoom = 0) => {
     const c = cy.current!;
@@ -114,7 +131,7 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
 
   useEffect(() => {
     const c = cytoscape({
-      container: el.current, wheelSensitivity: 0.25, minZoom: 0.05, maxZoom: 4, boxSelectionEnabled: true, selectionType: "additive",
+      container: el.current, userZoomingEnabled: false, minZoom: 0.05, maxZoom: 4, boxSelectionEnabled: true, selectionType: "additive",
       style: [
         { selector: "node", style: {
           width: 36, height: 36, "background-color": "data(color)", "background-image": "data(icon)", "background-width": "58%", "background-height": "58%",
@@ -145,7 +162,49 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
     cy.current = c;
     const ro = new ResizeObserver(() => c.resize()); // panels are resizable: keep the canvas in sync
     if (el.current) ro.observe(el.current);
-    return () => { ro.disconnect(); c.destroy(); };
+
+    // Middle mouse button drag always pans (cytoscape has no built-in for it).
+    const box = el.current!;
+    let last: { x: number; y: number } | null = null;
+    const down = (e: MouseEvent) => { if (e.button === 1) { e.preventDefault(); last = { x: e.clientX, y: e.clientY }; } };
+    const move = (e: MouseEvent) => { if (last) { c.panBy({ x: e.clientX - last.x, y: e.clientY - last.y }); last = { x: e.clientX, y: e.clientY }; } };
+    const up = (e: MouseEvent) => { if (e.button === 1) last = null; };
+    box.addEventListener("mousedown", down);
+
+    // Own wheel zoom (towards the pointer, same speed in Select and Pan mode). Cytoscape's built-in one only
+    // works while panning is enabled and damps the first notches heavily while it "detects" the device.
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      const step = Math.max(-300, Math.min(300, px));          // one mouse notch ~100 px = ~22 %
+      const r = box.getBoundingClientRect();
+      c.zoom({ level: c.zoom() * Math.pow(1.002, -step), renderedPosition: { x: e.clientX - r.left, y: e.clientY - r.top } });
+    };
+    box.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+
+    // Keyboard: Space held = pan, Delete = delete selection, Ctrl+A = select all, Esc = clear, V/H = mode, 0 = fit.
+    const keydown = (e: KeyboardEvent) => {
+      if (typing() || document.querySelector("[role=dialog]")) return;
+      if (e.code === "Space") { e.preventDefault(); c.userPanningEnabled(true); return; }
+      if (e.key === "Delete" || e.key === "Backspace") { if (c.$("node:selected").nonempty()) { e.preventDefault(); keys.current.onDeleteKey?.(); } return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); c.nodes(":visible").select(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") c.$(":selected").unselect();
+      else if (e.key.toLowerCase() === "v") keys.current.onModeKey?.("select");
+      else if (e.key.toLowerCase() === "h") keys.current.onModeKey?.("pan");
+      else if (e.key === "0") fitClamped();
+      else if (e.key === "+" || e.key === "=") c.zoom({ level: c.zoom() * 1.25, renderedPosition: { x: c.width() / 2, y: c.height() / 2 } });
+      else if (e.key === "-") c.zoom({ level: c.zoom() / 1.25, renderedPosition: { x: c.width() / 2, y: c.height() / 2 } });
+    };
+    const keyup = (e: KeyboardEvent) => { if (e.code === "Space") c.userPanningEnabled(keys.current.mode === "pan"); };
+    window.addEventListener("keydown", keydown);
+    window.addEventListener("keyup", keyup);
+    return () => {
+      ro.disconnect(); box.removeEventListener("mousedown", down); box.removeEventListener("wheel", wheel); window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+      window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); c.destroy();
+    };
   }, []);
 
   useEffect(() => {
@@ -174,6 +233,9 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
   }, [nodes, edges]);
 
   useEffect(() => { if (cy.current!.nodes().nonempty()) runLayout(); }, [layout]);
+
+  // With panning off, cytoscape turns a drag on empty canvas into a box selection (no Shift needed).
+  useEffect(() => { cy.current!.userPanningEnabled(mode === "pan"); }, [mode]);
 
   useEffect(() => {
     const { curve: cs, dir } = curve(layout, edgeStyle);
@@ -226,6 +288,12 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
       return { x: (clientX - box.left - pan.x) / z, y: (clientY - box.top - pan.y) / z };
     },
     pin: (id, pos) => { pins.current.set(String(id), pos); },
+    selectAll: () => { cy.current!.nodes(":visible").select(); },
+    zoomToSelection: () => {
+      const c = cy.current!, s = c.$("node:selected");
+      if (s.empty()) { fitClamped(); return; }
+      c.animate({ fit: { eles: s, padding: 80 } }, { duration: 250, complete: () => { if (c.zoom() > 2) c.zoom({ level: 2, renderedPosition: { x: c.width() / 2, y: c.height() / 2 } }); } });
+    },
     selectType: (type) => { const c = cy.current!; c.$(":selected").unselect(); c.nodes(`[type = "${type.replace(/"/g, "")}"]`).select(); },
   }), []);
 

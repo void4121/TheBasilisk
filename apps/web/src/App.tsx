@@ -51,8 +51,11 @@ export default function App() {
 
   const del = async () => {
     if (!caseId || selected.length === 0) return;
-    if (selected.length > 1 && !confirm(`Delete ${selected.length} entities?`)) return;
-    await Promise.all(selected.map((id) => api.deleteEntity(caseId, id)));
+    if (selected.length > 1 && !confirm(`Delete ${selected.length} entities and their links?`)) return;
+    try {
+      const r = await api.deleteEntities(caseId, selected);
+      say(`Deleted ${r.deleted.length} ${r.deleted.length === 1 ? "entity" : "entities"}`);
+    } catch (e) { fail(e); }
     setSelected([]); loadGraph();
   };
   const run = async (tid: string) => {

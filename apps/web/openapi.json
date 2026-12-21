@@ -125,6 +125,24 @@
     "title": "EdgeOut",
     "type": "object"
    },
+   "EntityIdsIn": {
+    "properties": {
+     "ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 10000,
+      "minItems": 1,
+      "title": "Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "ids"
+    ],
+    "title": "EntityIdsIn",
+    "type": "object"
+   },
    "EntityIn": {
     "properties": {
      "type": {
@@ -911,6 +929,57 @@
      }
     },
     "summary": "Add Entity",
+    "tags": [
+     "cases"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/entities/delete": {
+   "post": {
+    "description": "Delete many entities of one case (with their edges, notes) in one transaction. Ids from other cases or\nthat no longer exist are ignored; returns the ids actually deleted.",
+    "operationId": "delete_entities_api_v1_cases__case_id__entities_delete_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EntityIdsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Entities",
     "tags": [
      "cases"
     ]

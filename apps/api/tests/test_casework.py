@@ -86,3 +86,16 @@ def test_path_and_saved_views():
         assert len(views) == 1 and views[0]["id"] == v["id"] and views[0]["hidden_types"] == []
         c.delete(f"{base}/{v['id']}")
         assert c.get(base).json() == []
+
+
+def test_bulk_delete_entities_only_touches_own_case():
+    with TestClient(app) as c:
+        cid, eid = _case(c)
+        other, oid = _case(c)
+        ids = [c.post(f"/api/v1/cases/{cid}/entities", json={"type": "ip", "value": f"192.0.2.{i}"}).json()["id"] for i in range(5)]
+        r = c.post(f"/api/v1/cases/{cid}/entities/delete", json={"ids": [*ids[:3], oid, 999999]})
+        assert r.status_code == 200 and sorted(r.json()["deleted"]) == sorted(ids[:3])
+        left = {n["id"] for n in c.get(f"/api/v1/cases/{cid}/graph").json()["nodes"]}
+        assert left == {eid, *ids[3:]}
+        assert oid in {n["id"] for n in c.get(f"/api/v1/cases/{other}/graph").json()["nodes"]}
+        assert c.post(f"/api/v1/cases/{cid}/entities/delete", json={"ids": []}).status_code == 422

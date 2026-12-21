@@ -6,7 +6,7 @@ from .. import graph, jobs
 from ..db import get_session
 from ..models import Case, Edge, Entity, Job
 from ..plugins import find_transform
-from ..schemas import CaseIn, CaseOut, EntityIn, GraphOut, NodeOut, PathOut, RunIn
+from ..schemas import CaseIn, CaseOut, EntityIdsIn, EntityIn, GraphOut, NodeOut, PathOut, RunIn
 from ..sdk import InputEntity
 
 router = APIRouter(prefix="/api/v1/cases", tags=["cases"])
@@ -71,6 +71,21 @@ def delete_entity(case_id: int, entity_id: int, db: Session = Depends(get_sessio
     db.delete(ent)
     db.commit()
     return {"deleted": entity_id}
+
+
+@router.post("/{case_id}/entities/delete")
+def delete_entities(case_id: int, body: EntityIdsIn, db: Session = Depends(get_session)):
+    """Delete many entities of one case (with their edges, notes) in one transaction. Ids from other cases or
+    that no longer exist are ignored; returns the ids actually deleted."""
+    _case(db, case_id)
+    ents = db.scalars(select(Entity).where(Entity.case_id == case_id, Entity.id.in_(set(body.ids)))).all()
+    ids = [e.id for e in ents]
+    if ids:
+        db.query(Edge).filter(Edge.source_id.in_(ids) | Edge.target_id.in_(ids)).delete(synchronize_session=False)
+        for e in ents:
+            db.delete(e)
+        db.commit()
+    return {"deleted": ids}
 
 
 @router.get("/{case_id}/path", response_model=PathOut)
