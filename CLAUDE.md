@@ -31,6 +31,11 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | show entities in one graph of a case | `app/graphs.py` (main graph shows ungrouped entities; ADR 0016) |
 | react to new entities (auto-run)     | `app/events.py` + `app/automation.py` (rules ALWAYS start jobs via `start_transform_job`; ADR 0017) |
 | wrap a people / Kali recon tool      | `plugins/people`, `plugins/recon_tools` (parsers in `backend/parse.py`, fakes in `tests/fixtures/fakebin`) |
+| subject dossier / link confidence    | `app/dossier.py`, `edges.confidence` + `routes/cases.py` edges routes (ADR 0018) |
+| record who did what in a case        | `activity.log(db, case_id, action, detail, activity.actor(request))` (ADR 0018) |
+| save a web page as evidence          | `app/capture.py` + `POST /cases/{id}/captures` (ADR 0018) |
+| add a ready-made web search          | `apps/web/src/searchLinks.ts` (opens in the browser; no data brokers) |
+| add a migration on an existing table | `op.add_column`, never `batch_alter_table` on referenced tables (cascade deletes! ADR 0018) |
 | record a design decision             | `docs/adr/NNNN-title.md`                          |
 
 ## Golden rules

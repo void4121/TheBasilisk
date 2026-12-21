@@ -6,10 +6,26 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .models import as_utc
 
 
+Confidence = Literal["", "confirmed", "likely", "possible", "ruled_out"]
+
+
+class Intake(BaseModel):
+    """Who the work is for and on what basis (ADR 0018). Printed at the top of the report. All optional."""
+    client: str = Field("", max_length=300)
+    case_ref: str = Field("", max_length=100)         # client's / your file number
+    purpose: str = Field("", max_length=2000)         # what the client wants to know
+    legal_basis: str = Field("", max_length=1000)     # e.g. FCRA permissible purpose, consent, litigation support
+    authorized_by: str = Field("", max_length=300)
+    authorized_on: str = Field("", max_length=10)     # YYYY-MM-DD
+    retention_until: str = Field("", max_length=10)   # YYYY-MM-DD: delete the case's data after this date
+    restrictions: str = Field("", max_length=2000)    # "no contact with the subject", "public sources only"
+
+
 class CaseIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
     scope: str = ""
+    intake: Intake = Intake()
 
 
 class CaseOut(CaseIn):
@@ -27,6 +43,7 @@ class EntityPatch(BaseModel):
     value: str | None = Field(default=None, min_length=1, max_length=1000)
     label: str | None = Field(default=None, max_length=1000)
     merge: bool = False  # the new value already exists: fold this entity into that one instead of failing (409)
+    subject: bool | None = None  # mark / unmark as a subject of the case (dossier, ADR 0018)
 
 
 class EntityIdsIn(BaseModel):
@@ -64,6 +81,7 @@ class NodeOut(BaseModel):
     label: str
     attrs: dict
     source: str
+    subject: bool = False
 
 
 class EdgeOut(BaseModel):
@@ -71,6 +89,58 @@ class EdgeOut(BaseModel):
     source: int
     target: int
     type: str
+    confidence: Confidence = ""
+    note: str = ""
+    origin: str = ""  # what created the link (transform id or "manual"); "source" is the source entity id
+
+
+class EdgeIn(BaseModel):
+    """Link two entities by hand (e.g. a search result found for a subject)."""
+    source: int
+    target: int
+    type: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9_ -]+$")
+    confidence: Confidence = ""
+    note: str = Field("", max_length=2000)
+
+
+class EdgePatch(BaseModel):
+    confidence: Confidence | None = None
+    note: str | None = Field(None, max_length=2000)
+
+
+class ActivityOut(BaseModel):
+    ts: str
+    actor: str
+    action: str
+    detail: str
+
+
+class CaptureIn(BaseModel):
+    """Save a web page as evidence: HTML + screenshot (if Chromium is installed) + a hashed manifest."""
+    url: str = Field(min_length=8, max_length=2000, pattern=r"^https?://")
+    entity_id: int | None = None  # attach to this entity; None = to a url entity for the page (created if needed)
+    note: str = Field("", max_length=2000)
+
+
+class DossierItem(BaseModel):
+    entity: NodeOut
+    hops: int                    # 1 = linked directly to the subject
+    via: EdgeOut                 # the link that connects it (closest to the subject)
+    path: list[str]              # values from the subject to this item, e.g. ["jdoe", "https://github.com/jdoe"]
+    notes: int
+    evidence: int
+
+
+class DossierSection(BaseModel):
+    key: str
+    title: str
+    items: list[DossierItem]
+
+
+class DossierOut(BaseModel):
+    subject: NodeOut
+    sections: list[DossierSection]
+    ruled_out: int               # items hidden because their link is ruled out
 
 
 class GraphOut(BaseModel):
@@ -160,6 +230,7 @@ class EvidenceOut(BaseModel):
     size: int
     sha256: str
     created_at: str
+    meta: dict = {}  # web captures: url, final_url, status, captured_at, capture_id, part (html|screenshot|manifest)
 
 
 class TimelineEventOut(BaseModel):
@@ -254,6 +325,7 @@ class ToolOut(BaseModel):
     path: str | None
     version: str
     methods: list[ToolMethodOut]
+    manual: str = ""  # how to install by hand (programs with no apt/pipx package), from the manifest
 
 
 class ToolsOut(BaseModel):

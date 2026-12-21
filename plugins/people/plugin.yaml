@@ -9,7 +9,10 @@ tools:
   - {bin: sherlock, apt: sherlock, pipx: sherlock-project, version_args: ["--version"], purpose: "Accounts for a username on ~400 sites (fast)"}
   - {bin: holehe, pipx: holehe, purpose: "Which sites an email address is registered on"}
   - {bin: theHarvester, apt: theharvester, version_args: ["-h"], purpose: "Emails, names and hosts of a domain from search engines"}
-  - {bin: phoneinfoga, version_args: ["version"], purpose: "Phone number details (install: github.com/sundowndev/phoneinfoga releases); without it a built-in country lookup is used"}
+  - bin: phoneinfoga
+    version_args: ["version"]
+    purpose: "Phone number carrier / line type; without it a built-in country lookup is used"
+    manual: "Not packaged for Kali. Download phoneinfoga_Linux_x86_64.tar.gz from github.com/sundowndev/phoneinfoga/releases, then run: mkdir -p ~/.local/bin && tar xzf ~/Downloads/phoneinfoga_Linux_x86_64.tar.gz -C ~/.local/bin phoneinfoga - then press Re-check. ~/.local/bin is searched even when it is not on your PATH."
 settings:
   - {key: maigret_top_sites, label: maigret - how many of the most popular sites to check, type: int, default: 500, help: "500 is a good balance; raise for more results (slower)."}
   - {key: maigret_all_sites, label: maigret - check ALL ~3000 sites, type: bool, default: false, help: "Thorough but can take 10+ minutes per username."}

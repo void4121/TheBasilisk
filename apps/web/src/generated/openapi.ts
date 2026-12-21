@@ -133,6 +133,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Activity
+         * @description Who did what in this case, newest first (ADR 0018).
+         */
+        get: operations["get_activity_api_v1_cases__case_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/automations": {
         parameters: {
             query?: never;
@@ -170,6 +190,68 @@ export interface paths {
         head?: never;
         /** Toggle Rule */
         patch: operations["toggle_rule_api_v1_cases__case_id__automations__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/captures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Capture Page
+         * @description Save a web page as evidence (ADR 0018): HTML, a screenshot (needs Chromium) and a manifest with the time,
+         *     final URL, HTTP status and SHA-256 of each file. Attached to `entity_id`, or to a url entity for the page.
+         */
+        post: operations["capture_page_api_v1_cases__case_id__captures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/edges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Edge
+         * @description Link two entities of the case by hand (an existing identical link is updated).
+         */
+        post: operations["add_edge_api_v1_cases__case_id__edges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/edges/{edge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Edge */
+        delete: operations["delete_edge_api_v1_cases__case_id__edges__edge_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rate Edge
+         * @description Set how sure you are of a link (confirmed / likely / possible / ruled_out, "" = not rated) and why.
+         */
+        patch: operations["rate_edge_api_v1_cases__case_id__edges__edge_id__patch"];
         trace?: never;
     };
     "/api/v1/cases/{case_id}/entities": {
@@ -228,6 +310,7 @@ export interface paths {
          * Edit Entity
          * @description Rename an entity: change its value and/or its display label. If the new value already exists as an entity
          *     of the same type in this case: 409, or with merge=true this entity is folded into that one (returned).
+         *     `subject` marks / unmarks it as a subject of the case (ADR 0018).
          */
         patch: operations["edit_entity_api_v1_cases__case_id__entities__entity_id__patch"];
         trace?: never;
@@ -487,8 +570,49 @@ export interface paths {
         /**
          * Get Report
          * @description `html`: printable page (use the browser's Print -> Save as PDF). `md`: Markdown download.
+         *     `confirmed_only`: only links rated confirmed (and what they touch) - for the client version (ADR 0018).
          */
         get: operations["get_report_api_v1_cases__case_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Subjects
+         * @description Entities marked as subjects of the case (PATCH /entities/{id} {"subject": true}).
+         */
+        get: operations["list_subjects_api_v1_cases__case_id__subjects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/subjects/{entity_id}/dossier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dossier
+         * @description Everything linked to this entity (it need not be marked as a subject), grouped by kind.
+         */
+        get: operations["get_dossier_api_v1_cases__case_id__subjects__entity_id__dossier_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -892,6 +1016,17 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ActivityOut */
+        ActivityOut: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string;
+            /** Detail */
+            detail: string;
+            /** Ts */
+            ts: string;
+        };
         /** AuthStatusOut */
         AuthStatusOut: {
             /** Auth Disabled */
@@ -951,6 +1086,21 @@ export interface components {
             /** Moved */
             moved: number;
         };
+        /**
+         * CaptureIn
+         * @description Save a web page as evidence: HTML + screenshot (if Chromium is installed) + a hashed manifest.
+         */
+        CaptureIn: {
+            /** Entity Id */
+            entity_id?: number | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Url */
+            url: string;
+        };
         /** CaseGraphIn */
         CaseGraphIn: {
             /** Name */
@@ -974,6 +1124,19 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * @default {
+             *       "authorized_by": "",
+             *       "authorized_on": "",
+             *       "case_ref": "",
+             *       "client": "",
+             *       "legal_basis": "",
+             *       "purpose": "",
+             *       "restrictions": "",
+             *       "retention_until": ""
+             *     }
+             */
+            intake: components["schemas"]["Intake"];
             /** Name */
             name: string;
             /**
@@ -991,6 +1154,19 @@ export interface components {
             description: string;
             /** Id */
             id: number;
+            /**
+             * @default {
+             *       "authorized_by": "",
+             *       "authorized_on": "",
+             *       "case_ref": "",
+             *       "client": "",
+             *       "legal_basis": "",
+             *       "purpose": "",
+             *       "restrictions": "",
+             *       "retention_until": ""
+             *     }
+             */
+            intake: components["schemas"]["Intake"];
             /** Name */
             name: string;
             /**
@@ -1026,16 +1202,92 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
-        /** EdgeOut */
-        EdgeOut: {
-            /** Id */
-            id: number;
+        /** DossierItem */
+        DossierItem: {
+            entity: components["schemas"]["NodeOut"];
+            /** Evidence */
+            evidence: number;
+            /** Hops */
+            hops: number;
+            /** Notes */
+            notes: number;
+            /** Path */
+            path: string[];
+            via: components["schemas"]["EdgeOut"];
+        };
+        /** DossierOut */
+        DossierOut: {
+            /** Ruled Out */
+            ruled_out: number;
+            /** Sections */
+            sections: components["schemas"]["DossierSection"][];
+            subject: components["schemas"]["NodeOut"];
+        };
+        /** DossierSection */
+        DossierSection: {
+            /** Items */
+            items: components["schemas"]["DossierItem"][];
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * EdgeIn
+         * @description Link two entities by hand (e.g. a search result found for a subject).
+         */
+        EdgeIn: {
+            /**
+             * Confidence
+             * @default
+             * @enum {string}
+             */
+            confidence: "" | "confirmed" | "likely" | "possible" | "ruled_out";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
             /** Source */
             source: number;
             /** Target */
             target: number;
             /** Type */
             type: string;
+        };
+        /** EdgeOut */
+        EdgeOut: {
+            /**
+             * Confidence
+             * @default
+             * @enum {string}
+             */
+            confidence: "" | "confirmed" | "likely" | "possible" | "ruled_out";
+            /** Id */
+            id: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Origin
+             * @default
+             */
+            origin: string;
+            /** Source */
+            source: number;
+            /** Target */
+            target: number;
+            /** Type */
+            type: string;
+        };
+        /** EdgePatch */
+        EdgePatch: {
+            /** Confidence */
+            confidence?: ("" | "confirmed" | "likely" | "possible" | "ruled_out") | null;
+            /** Note */
+            note?: string | null;
         };
         /** EntityIdsIn */
         EntityIdsIn: {
@@ -1063,6 +1315,8 @@ export interface components {
              * @default false
              */
             merge: boolean;
+            /** Subject */
+            subject?: boolean | null;
             /** Value */
             value?: string | null;
         };
@@ -1078,6 +1332,13 @@ export interface components {
             filename: string;
             /** Id */
             id: number;
+            /**
+             * Meta
+             * @default {}
+             */
+            meta: {
+                [key: string]: unknown;
+            };
             /** Sha256 */
             sha256: string;
             /** Size */
@@ -1103,6 +1364,52 @@ export interface components {
             method: string;
             /** Plugin Id */
             plugin_id: string;
+        };
+        /**
+         * Intake
+         * @description Who the work is for and on what basis (ADR 0018). Printed at the top of the report. All optional.
+         */
+        Intake: {
+            /**
+             * Authorized By
+             * @default
+             */
+            authorized_by: string;
+            /**
+             * Authorized On
+             * @default
+             */
+            authorized_on: string;
+            /**
+             * Case Ref
+             * @default
+             */
+            case_ref: string;
+            /**
+             * Client
+             * @default
+             */
+            client: string;
+            /**
+             * Legal Basis
+             * @default
+             */
+            legal_basis: string;
+            /**
+             * Purpose
+             * @default
+             */
+            purpose: string;
+            /**
+             * Restrictions
+             * @default
+             */
+            restrictions: string;
+            /**
+             * Retention Until
+             * @default
+             */
+            retention_until: string;
         };
         /** JobOut */
         JobOut: {
@@ -1148,6 +1455,11 @@ export interface components {
             label: string;
             /** Source */
             source: string;
+            /**
+             * Subject
+             * @default false
+             */
+            subject: boolean;
             /** Type */
             type: string;
             /** Value */
@@ -1333,6 +1645,11 @@ export interface components {
         ToolOut: {
             /** Bin */
             bin: string;
+            /**
+             * Manual
+             * @default
+             */
+            manual: string;
             /** Methods */
             methods: components["schemas"]["ToolMethodOut"][];
             /** Path */
@@ -1672,6 +1989,39 @@ export interface operations {
             };
         };
     };
+    get_activity_api_v1_cases__case_id__activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_rules_api_v1_cases__case_id__automations_get: {
         parameters: {
             query?: never;
@@ -1793,6 +2143,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutoRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capture_page_api_v1_cases__case_id__captures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_edge_api_v1_cases__case_id__edges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdgeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_edge_api_v1_cases__case_id__edges__edge_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                edge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rate_edge_api_v1_cases__case_id__edges__edge_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                edge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdgePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeOut"];
                 };
             };
             /** @description Validation Error */
@@ -2556,6 +3044,7 @@ export interface operations {
         parameters: {
             query?: {
                 format?: string;
+                confirmed_only?: boolean;
             };
             header?: never;
             path: {
@@ -2572,6 +3061,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_subjects_api_v1_cases__case_id__subjects_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dossier_api_v1_cases__case_id__subjects__entity_id__dossier_get: {
+        parameters: {
+            query?: {
+                depth?: number;
+                include_ruled_out?: boolean;
+            };
+            header?: never;
+            path: {
+                case_id: number;
+                entity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DossierOut"];
                 };
             };
             /** @description Validation Error */

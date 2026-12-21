@@ -1,11 +1,11 @@
 """Case timeline and report downloads (ADR 0009)."""
 import re
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from .. import report
+from .. import activity, report
 from ..db import get_session
 from .cases import _case
 from ..schemas import TimelineEventOut
@@ -21,10 +21,14 @@ def get_timeline(case_id: int, db: Session = Depends(get_session)):
 
 
 @router.get("/report")
-def get_report(case_id: int, format: str = Query("html", pattern="^(html|md)$"), db: Session = Depends(get_session)):
-    """`html`: printable page (use the browser's Print -> Save as PDF). `md`: Markdown download."""
+def get_report(case_id: int, request: Request, format: str = Query("html", pattern="^(html|md)$"), confirmed_only: bool = False,
+               db: Session = Depends(get_session)):
+    """`html`: printable page (use the browser's Print -> Save as PDF). `md`: Markdown download.
+    `confirmed_only`: only links rated confirmed (and what they touch) - for the client version (ADR 0018)."""
     case = _case(db, case_id)
-    data = report.report_data(db, case)
+    activity.log(db, case_id, "report", f"{format} report{' (confirmed only)' if confirmed_only else ''}", activity.actor(request))
+    db.commit()
+    data = report.report_data(db, case, confirmed_only)
     slug = re.sub(r"[^a-z0-9]+", "-", case.name.lower()).strip("-") or f"case-{case_id}"
     if format == "md":
         return Response(report.render_markdown(data), media_type="text/markdown; charset=utf-8",

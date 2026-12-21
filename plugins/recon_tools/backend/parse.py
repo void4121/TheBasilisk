@@ -99,3 +99,21 @@ def httpx(records: list[Any]) -> list[dict[str, Any]]:
                     "tech": [str(t) for t in tech][:40] + ([str(ws)] if ws else []),
                     "ips": [str(x) for x in (r.get("a") or ([r["host"]] if r.get("host") else []))][:10]})
     return out
+
+
+def gowitness_result(text: str, url: str) -> dict:
+    """gowitness 3.x --write-jsonl: the last record for `url` -> title, status, final_url (or error)."""
+    out: dict = {}
+    for line in text.splitlines():
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(r, dict) or r.get("url") not in (url, url.rstrip("/"), url + "/"):
+            continue
+        out = {"title": str(r.get("title") or "")[:300], "status": r.get("response_code") or None,
+               "final_url": str(r.get("final_url") or "")}
+        if r.get("failed"):
+            out["error"] = str(r.get("failed_reason") or "failed")[:300]
+        out = {k: v for k, v in out.items() if v not in ("", None)}
+    return out

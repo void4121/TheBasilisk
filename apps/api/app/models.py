@@ -22,6 +22,8 @@ class Case(Base):
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     scope: Mapped[str] = mapped_column(Text, default="")  # one domain/IP/CIDR per line
+    # Client, purpose, legal basis, authorization, retention (ADR 0018); keys: see schemas.Intake
+    intake: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -35,6 +37,7 @@ class Entity(Base):
     label: Mapped[str] = mapped_column(String(1000), default="")
     attrs: Mapped[dict] = mapped_column(JSON, default=dict)
     source: Mapped[str] = mapped_column(String(200), default="manual")  # provenance: who created it
+    subject: Mapped[bool] = mapped_column(default=False)  # a person/org the case is about: has a dossier (ADR 0018)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -78,6 +81,9 @@ class Edge(Base):
     target_id: Mapped[int] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"))
     type: Mapped[str] = mapped_column(String(60))
     source: Mapped[str] = mapped_column(String(200), default="manual")
+    # analyst's judgement of this link (ADR 0018): "" (not rated) | confirmed | likely | possible | ruled_out
+    confidence: Mapped[str] = mapped_column(String(20), default="")
+    note: Mapped[str] = mapped_column(Text, default="")  # why: "same photo as the LinkedIn profile"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -159,6 +165,7 @@ class Evidence(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     size: Mapped[int] = mapped_column()
     sha256: Mapped[str] = mapped_column(String(64))
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)  # web captures: url, final_url, status, captured_at, ...
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -171,3 +178,14 @@ class GraphView(Base):
     name: Mapped[str] = mapped_column(String(100))
     data: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Activity(Base):
+    """Who did what in a case, append-only (ADR 0018): entity/link changes, runs, captures, intake, reports."""
+    __tablename__ = "activity"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    actor: Mapped[str] = mapped_column(String(64), default="")   # username, "automation" or "" (auth disabled)
+    action: Mapped[str] = mapped_column(String(40))              # e.g. entity.add, link.rate, capture, report
+    detail: Mapped[str] = mapped_column(Text, default="")

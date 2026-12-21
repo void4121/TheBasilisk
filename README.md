@@ -24,6 +24,10 @@ Forgot your password: `make reset-password u=admin`.
 - **People OSINT** (maigret, sherlock, holehe, theHarvester, phoneinfoga, Gravatar, HIBP) and **Kali recon tools**
   (subfinder, amass, dnsrecon, whatweb, httpx, gowitness screenshots); install them from Profile → Tools & installs.
 - **Automations**: auto-run a transform on every new entity of a type (Case → Automations), scope-checked.
+- **Person investigations**: subjects with a dossier, confidence on every link (confirmed / likely / possible /
+  ruled out), search launcher, web capture as hashed evidence, client & authorization block, activity log,
+  confirmed-only client report (Case → Subjects).
+- **Breaches**: HIBP breaches and ransomware / extortion claims from ransomware.live + RansomLook (Case → Breaches).
 - Local login. Data lives OUTSIDE the code in `~/.local/share/osint-platform/` (DB, `secrets.json`, `evidence/`,
   plugin files incl. recon-ng modules, and `cases/` = every case as plain text): updating the code keeps it.
   `make where` shows it, `make backup` / `make restore f=...` back it up (ADR 0016).

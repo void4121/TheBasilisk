@@ -36,6 +36,7 @@ interface Props {
   jobsOpen: boolean;
   setJobsOpen: (o: boolean) => void;
   onRunning: (n: number) => void;
+  onOpenDossier: (id: number) => void;
 }
 
 interface Pending { type: string; x: number; y: number; model: { x: number; y: number } }
@@ -120,7 +121,7 @@ export default function GraphPage(p: Props) {
         </div>
         {inspOpen && <><Splitter axis="x" size={inspW} setSize={setInspW} min={260} max={640} invert />
           <aside style={{ width: inspW }} className="shrink-0 border-l border-zinc-800 bg-zinc-950/60">
-            <Inspector caseId={caseId} nodes={graph.nodes} selNodes={selNodes} transforms={p.transforms} onRun={p.onRun} onDelete={p.onDelete}
+            <Inspector caseId={caseId} nodes={graph.nodes} edges={graph.edges} selNodes={selNodes} onOpenDossier={p.onOpenDossier} transforms={p.transforms} onRun={p.onRun} onDelete={p.onDelete}
               onSelectType={(t) => graphRef.current?.selectType(t)} editId={editId} setEditId={setEditId} onChanged={p.reload} say={say}
               onBreakOut={p.activeGraph ? () => setBreakout(selNodes) : undefined}
               onRemoveFromGraph={p.activeGraph && !p.activeGraph.main ? () => void removeFromGraph(selected) : undefined} graphName={p.activeGraph?.name} />
@@ -133,6 +134,8 @@ export default function GraphPage(p: Props) {
       {menu && menuNode && <NodeMenu x={menu.x} y={menu.y} node={menuNode} selCount={selected.length} transforms={p.transforms} onClose={() => setMenu(null)}
         onRun={(id) => { setMenu(null); p.onRun(id); }} onDelete={() => { setMenu(null); p.onDelete(); }}
         onSelectType={() => { setMenu(null); graphRef.current?.selectType(menuNode.type); }}
+        onSubject={() => { setMenu(null); api.editEntity(caseId, menuNode.id, { subject: !menuNode.subject }).then(() => { p.reload(); say(menuNode.subject ? "No longer a subject" : `${menuNode.value} is now a subject: see Subjects`); }).catch((e) => say(String(e))); }}
+        onDossier={() => { setMenu(null); p.onOpenDossier(menuNode.id); }}
         onRename={() => { setMenu(null); rename(menuNode.id); }}
         onBreakOut={p.activeGraph ? () => { setMenu(null); setBreakout(selected.length > 1 ? selNodes : [menuNode]); } : undefined}
         removeLabel={p.activeGraph && !p.activeGraph.main ? `Remove from "${p.activeGraph.name}"` : undefined}
@@ -175,11 +178,12 @@ function DropInput({ pending, onSubmit, onCancel }: { pending: Pending; onSubmit
 interface MenuProps {
   x: number; y: number; node: Node; selCount: number; transforms: RunnableTransform[]; onClose: () => void; onRun: (id: string) => void;
   onDelete: () => void; onSelectType: () => void; onRename: () => void; onBreakOut?: () => void; removeLabel?: string; onRemove: () => void;
+  onSubject: () => void; onDossier: () => void;
 }
 
 /** Right-click menu. Header and actions stay put; the transform list in between scrolls, and the whole menu
  * is kept inside the window (measured after render, so it also fits when the window is short). */
-function NodeMenu({ x, y, node, selCount, transforms, onClose, onRun, onDelete, onSelectType, onRename, onBreakOut, removeLabel, onRemove }: MenuProps) {
+function NodeMenu({ x, y, node, selCount, transforms, onClose, onRun, onDelete, onSelectType, onRename, onBreakOut, removeLabel, onRemove, onSubject, onDossier }: MenuProps) {
   const ref = useOutside(onClose);
   const [pos, setPos] = useState({ left: x, top: y });
   const [q, setQ] = useState("");
@@ -207,6 +211,8 @@ function NodeMenu({ x, y, node, selCount, transforms, onClose, onRun, onDelete, 
         {mine.length > 0 && shown.length === 0 && <p className="px-3 py-2 text-zinc-500">No match</p>}
       </div>
       <div className="shrink-0 border-t border-zinc-800 pt-1">
+        <MenuItem icon="user" onClick={onSubject}>{node.subject ? "Unmark as subject" : "Mark as subject (dossier)"}</MenuItem>
+        <MenuItem icon="file" onClick={onDossier}>Open dossier &amp; search launcher</MenuItem>
         <MenuItem icon="edit" onClick={onRename} hint="dbl-click">Rename…</MenuItem>
         {onBreakOut && <MenuItem icon="layers" onClick={onBreakOut}>Break out into new graph…{many}</MenuItem>}
         <MenuItem icon="copy" onClick={() => { void navigator.clipboard?.writeText(node.value); onClose(); }}>Copy value</MenuItem>

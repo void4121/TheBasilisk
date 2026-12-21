@@ -43,6 +43,8 @@ def parse_tools(raw: Any) -> list[dict[str, Any]]:
         tools:
           - {bin: sherlock, apt: sherlock, pipx: sherlock-project, version_args: ["--version"],
              purpose: "Find a username on 400+ sites"}
+          - {bin: phoneinfoga, manual: "Download ... then put it in ~/.local/bin"}   # no package: shown as instructions
+
     """
     if raw is None:
         return []
@@ -53,7 +55,7 @@ def parse_tools(raw: Any) -> list[dict[str, Any]]:
         if not isinstance(t, dict) or not BIN.match(str(t.get("bin", ""))):
             raise ValueError(f"each tool needs bin (a program name): {t!r}")
         tool = {"bin": str(t["bin"]), "apt": t.get("apt"), "pipx": t.get("pipx"), "purpose": str(t.get("purpose", ""))[:200],
-                "version_args": t.get("version_args")}
+                "version_args": t.get("version_args"), "manual": str(t.get("manual") or "")[:600]}
         if tool["apt"] is not None and not PKG.match(str(tool["apt"])):
             raise ValueError(f"bad apt package name {tool['apt']!r}")
         if tool["pipx"] is not None and not PIPX_PKG.match(str(tool["pipx"])):

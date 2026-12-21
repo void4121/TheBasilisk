@@ -9,7 +9,7 @@ from . import automation, case_files, config
 from .db import init_db
 from .jobs import manager as job_manager
 from .plugins import load_plugins
-from .routes import auth as auth_routes, automations, cases, graphs as graph_routes, jobs as job_routes, notes, plugins as plugin_routes, reports, system, tools as tool_routes, views
+from .routes import auth as auth_routes, automations, cases, graphs as graph_routes, jobs as job_routes, notes, plugins as plugin_routes, reports, subjects, system, tools as tool_routes, views
 
 
 @asynccontextmanager
@@ -38,6 +38,7 @@ app.include_router(tool_routes.router)
 app.include_router(graph_routes.router)
 app.include_router(system.router)
 app.include_router(automations.router)
+app.include_router(subjects.router)
 
 
 @app.get("/api/v1/health")

@@ -60,3 +60,30 @@ def test_prune_old_jobs_keeps_recent_and_unfinished():
     with SessionLocal() as db:
         assert db.get(Job, ids[0]) is None and db.get(Job, ids[1]) and db.get(Job, ids[2])
         assert db.query(JobLog).filter(JobLog.job_id == ids[0]).count() == 0
+
+
+def test_0008_upgrades_a_database_with_data():
+    """A real install at 0007 (cases, entities, links, evidence) upgrades to the PI workflow columns (ADR 0018)."""
+    script = (
+        "from alembic import command\n"
+        "from alembic.config import Config\n"
+        "from sqlalchemy import text\n"
+        "from app.db import MIGRATIONS_DIR, engine, init_db\n"
+        "cfg = Config(); cfg.set_main_option('script_location', str(MIGRATIONS_DIR))\n"
+        "with engine.begin() as conn:\n"
+        "    cfg.attributes['connection'] = conn\n"
+        "    command.upgrade(cfg, '0007')\n"
+        "    conn.execute(text(\"insert into cases (id, name, description, scope, created_at) values (1, 'c', '', '', '2026-01-01')\"))\n"
+        "    for i, v in ((1, 'a.com'), (2, 'b.com')):\n"
+        "        conn.execute(text(f\"insert into entities (id, case_id, type, value, label, attrs, source, created_at) values ({i}, 1, 'domain', '{v}', '', '{{}}', 'm', '2026-01-01')\"))\n"
+        "    conn.execute(text(\"insert into edges (case_id, source_id, target_id, type, source, created_at) values (1, 1, 2, 'x', 'm', '2026-01-01')\"))\n"
+        "    conn.execute(text(\"insert into evidence (case_id, filename, description, size, sha256, created_at) values (1, 'f', '', 1, 'ab', '2026-01-01')\"))\n"
+        "init_db()\n"
+        "with engine.connect() as c:\n"
+        "    print(c.execute(text('select intake from cases')).scalar(), c.execute(text('select subject from entities')).scalar(),\n"
+        "          repr(c.execute(text('select confidence from edges')).scalar()), c.execute(text('select meta from evidence')).scalar())\n"
+    )
+    env = {**os.environ, "OSINT_DATA_DIR": tempfile.mkdtemp(), "PYTHONPATH": "."}
+    out = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.split() == ["{}", "0", "''", "{}"]

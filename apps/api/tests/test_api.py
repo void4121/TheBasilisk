@@ -6,7 +6,8 @@ def test_flow():
     with TestClient(app) as c:
         assert c.get("/api/v1/health").json()["status"] == "ok"
         plugins = c.get("/api/v1/plugins").json()
-        assert plugins[0]["id"] == "dns_basic" and not plugins[0]["error"]
+        dns = next(p for p in plugins if p["id"] == "dns_basic")  # plugins are listed alphabetically
+        assert not dns["error"] and all(not p["error"] for p in plugins)
         case = c.post("/api/v1/cases", json={"name": "t", "scope": "example.com"}).json()
         e = c.post(f"/api/v1/cases/{case['id']}/entities", json={"type": "email", "value": "Bob@Example.com"}).json()
         r = c.post(f"/api/v1/cases/{case['id']}/transforms/run",

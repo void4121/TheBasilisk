@@ -10,6 +10,7 @@ tools:
   - {bin: dnsrecon, apt: dnsrecon, version_args: ["--version"], purpose: "DNS records, SRV, zone transfer test (ACTIVE: asks the target's name servers)"}
   - {bin: whatweb, apt: whatweb, version_args: ["--version"], purpose: "Web technology fingerprinting (ACTIVE)"}
   - {bin: httpx-toolkit, apt: httpx-toolkit, version_args: ["-version"], purpose: "Fast HTTP probing: status, title, server, technologies (ACTIVE)"}
+  - {bin: chromium, apt: chromium, version_args: ["--version"], purpose: "Headless browser: gowitness screenshots and Evidence → web captures"}
   - {bin: gowitness, apt: gowitness, version_args: ["version"], purpose: "Web page screenshots (ACTIVE; uses Chromium)"}
 settings:
   - {key: amass_minutes, label: amass time limit (minutes), type: int, default: 10}

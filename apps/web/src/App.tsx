@@ -13,6 +13,8 @@ import GraphPage from "./components/GraphPage";
 import { GraphHandle } from "./components/GraphView";
 import AccountPage from "./components/AccountPage";
 import AutomationsPage from "./components/AutomationsPage";
+import BreachesPage from "./components/BreachesPage";
+import SubjectsPage from "./components/subjects/SubjectsPage";
 import DataPage from "./components/DataPage";
 import PluginsPage from "./components/PluginsPage";
 import Sidebar, { NavGroup } from "./components/Sidebar";
@@ -21,8 +23,8 @@ import TopBar from "./components/TopBar";
 import PluginTab from "./plugin-ui/PluginTab";
 import { Icon } from "./icons";
 
-type View = "graph" | "assets" | "domains" | "notes" | "evidence" | "report" | "automations" | "plugins" | "tools" | "appearance" | "account" | "data" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
-const CASE_VIEWS = ["graph", "assets", "domains", "notes", "evidence", "report", "automations"];
+type View = "graph" | "subjects" | "breaches" | "assets" | "domains" | "notes" | "evidence" | "report" | "automations" | "plugins" | "tools" | "appearance" | "account" | "data" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+const CASE_VIEWS = ["graph", "subjects", "breaches", "assets", "domains", "notes", "evidence", "report", "automations"];
 const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "route", recon_tools: "focus" };
 
 export default function App() {
@@ -41,6 +43,8 @@ export default function App() {
   const [running, setRunning] = useState(0);
   const [collapsed, setCollapsed] = useStored("navCollapsed", false);
   const [dialog, setDialog] = useState<"new" | "edit" | null>(null);
+  const [dossierId, setDossierId] = useState<number | null>(null);
+  const openDossier = (id: number) => { setDossierId(id); setView("subjects"); };
   const graphRef = useRef<GraphHandle | null>(null);
 
   const current = cases.find((c) => c.id === caseId) ?? null;
@@ -57,7 +61,7 @@ export default function App() {
     Promise.all([api.graph(caseId), api.graphs(caseId)]).then(([g, gs]) => { setGraph(g); setGraphs(gs); }).catch(fail);
   }, [caseId]);
   useEffect(() => { void loadCases(); api.plugins().then(setPlugins).catch(fail); }, []);
-  useEffect(() => { setSelected([]); setFocusJob(null); loadGraph(); }, [loadGraph]);
+  useEffect(() => { setSelected([]); setFocusJob(null); setDossierId(null); loadGraph(); }, [loadGraph]);
 
   const activeGraph = graphs.find((g) => g.id === graphByCase[String(caseId)]) ?? graphs[0] ?? null;
   const setActiveGraph = (id: number) => { if (caseId) { setGraphByCase({ ...graphByCase, [String(caseId)]: id }); setSelected([]); } };
@@ -95,6 +99,8 @@ export default function App() {
     .filter((t) => !t.needs_options && selTypes.size > 0 && [...selTypes].some((x) => t.input_types.includes(x)));
 
   const assetCount = graph.nodes.filter((n) => n.type === "ip").length;
+  const subjectCount = graph.nodes.filter((n) => n.subject).length;
+  const breachCount = graph.nodes.filter((n) => n.type === "breach").length;
   const allTransforms = plugins.flatMap((p) => p.transforms);
   const runOn = async (tid: string, ids: number[], active: boolean) => {
     if (!caseId) return;
@@ -118,6 +124,8 @@ export default function App() {
   const groups: NavGroup[] = [
     { title: "Case", items: [
       { view: "graph", label: "Graph", icon: "share", badge: graph.nodes.length ? String(graph.nodes.length) : undefined },
+      { view: "subjects", label: "Subjects", icon: "user", badge: subjectCount ? String(subjectCount) : undefined },
+      { view: "breaches", label: "Breaches", icon: "lock", badge: breachCount ? String(breachCount) : undefined },
       { view: "assets", label: "Assets", icon: "table", badge: assetCount ? String(assetCount) : undefined },
       { view: "domains", label: "Domains", icon: "globe" },
       { view: "notes", label: "Notes", icon: "file" }, { view: "evidence", label: "Evidence", icon: "clip" }, { view: "report", label: "Report", icon: "printer" },
@@ -129,6 +137,8 @@ export default function App() {
     const go = (v: View) => () => setView(v);
     const list: Command[] = [
       { id: "v:graph", label: "Go to Graph", run: go("graph") },
+      { id: "v:subjects", label: "Go to Subjects (dossiers, search launcher)", run: go("subjects") },
+      { id: "v:breaches", label: "Go to Breaches & ransomware claims", run: go("breaches") },
       { id: "v:assets", label: "Go to Assets (host search)", run: go("assets") },
       { id: "v:domains", label: "Go to Domains", run: go("domains") },
       { id: "v:notes", label: "Go to Notes", run: go("notes") },
@@ -170,6 +180,10 @@ export default function App() {
     );
     if (current && view === "assets") return <AssetsPage key={assetQuery} nodes={graph.nodes} edges={graph.edges} actions={actions} initialQuery={assetQuery} />;
     if (current && view === "domains") return <DomainsPage nodes={graph.nodes} edges={graph.edges} actions={actions} onIp={(ip) => { setAssetQuery(`ip:${ip}`); setView("assets"); }} />;
+    if (current && view === "subjects") return <div className="min-h-0 flex-1 overflow-auto"><SubjectsPage c={current} nodes={graph.nodes} edges={graph.edges} reload={loadGraph} say={say}
+      focusId={dossierId} setFocusId={setDossierId} onShow={actions.showInGraph} /></div>;
+    if (current && view === "breaches") return <div className="min-h-0 flex-1 overflow-auto"><BreachesPage c={current} nodes={graph.nodes} edges={graph.edges} reload={loadGraph} say={say}
+      onShow={actions.showInGraph} run={(tid, ids) => void runOn(tid, ids, false)} has={actions.has} /></div>;
     if (current && view === "notes") return <div className="min-h-0 flex-1 overflow-auto"><NotesPage c={current} /></div>;
     if (current && view === "evidence") return <div className="min-h-0 flex-1 overflow-auto"><EvidencePage c={current} /></div>;
     if (current && view === "automations") return <div className="min-h-0 flex-1 overflow-auto"><AutomationsPage c={current} plugins={plugins} nodes={graph.nodes} say={say} /></div>;
@@ -177,7 +191,7 @@ export default function App() {
     if (!current) return <NoCase onNew={() => setDialog("new")} />;
     return <GraphPage caseId={current.id} graph={shownGraph} graphs={graphs} activeGraph={activeGraph} setActiveGraph={setActiveGraph} reload={loadGraph} selected={selected} setSelected={setSelected} graphRef={graphRef}
       transforms={applicable} onRun={(id) => void run(id)} onDelete={() => void del()} say={say} focusJob={focusJob} setFocusJob={setFocusJob}
-      onJobFinished={jobFinished} jobsOpen={jobsOpen} setJobsOpen={setJobsOpen} onRunning={setRunning} />;
+      onJobFinished={jobFinished} jobsOpen={jobsOpen} setJobsOpen={setJobsOpen} onRunning={setRunning} onOpenDossier={openDossier} />;
   };
 
   return (

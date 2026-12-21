@@ -24,6 +24,34 @@
     "title": "ActionIn",
     "type": "object"
    },
+   "ActivityOut": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "actor": {
+      "title": "Actor",
+      "type": "string"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "ts": {
+      "title": "Ts",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ts",
+     "actor",
+     "action",
+     "detail"
+    ],
+    "title": "ActivityOut",
+    "type": "object"
+   },
    "AuthStatusOut": {
     "properties": {
      "auth_disabled": {
@@ -193,6 +221,40 @@
     "title": "BreakOutOut",
     "type": "object"
    },
+   "CaptureIn": {
+    "description": "Save a web page as evidence: HTML + screenshot (if Chromium is installed) + a hashed manifest.",
+    "properties": {
+     "entity_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entity Id"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Note",
+      "type": "string"
+     },
+     "url": {
+      "maxLength": 2000,
+      "minLength": 8,
+      "pattern": "^https?://",
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "CaptureIn",
+    "type": "object"
+   },
    "CaseGraphIn": {
     "properties": {
      "name": {
@@ -246,6 +308,19 @@
       "title": "Description",
       "type": "string"
      },
+     "intake": {
+      "$ref": "#/components/schemas/Intake",
+      "default": {
+       "authorized_by": "",
+       "authorized_on": "",
+       "case_ref": "",
+       "client": "",
+       "legal_basis": "",
+       "purpose": "",
+       "restrictions": "",
+       "retention_until": ""
+      }
+     },
      "name": {
       "maxLength": 200,
       "minLength": 1,
@@ -274,6 +349,19 @@
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "intake": {
+      "$ref": "#/components/schemas/Intake",
+      "default": {
+       "authorized_by": "",
+       "authorized_on": "",
+       "case_ref": "",
+       "client": "",
+       "legal_basis": "",
+       "purpose": "",
+       "restrictions": "",
+       "retention_until": ""
+      }
      },
      "name": {
       "maxLength": 200,
@@ -354,11 +442,168 @@
     "title": "DataInfoOut",
     "type": "object"
    },
+   "DossierItem": {
+    "properties": {
+     "entity": {
+      "$ref": "#/components/schemas/NodeOut"
+     },
+     "evidence": {
+      "title": "Evidence",
+      "type": "integer"
+     },
+     "hops": {
+      "title": "Hops",
+      "type": "integer"
+     },
+     "notes": {
+      "title": "Notes",
+      "type": "integer"
+     },
+     "path": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Path",
+      "type": "array"
+     },
+     "via": {
+      "$ref": "#/components/schemas/EdgeOut"
+     }
+    },
+    "required": [
+     "entity",
+     "hops",
+     "via",
+     "path",
+     "notes",
+     "evidence"
+    ],
+    "title": "DossierItem",
+    "type": "object"
+   },
+   "DossierOut": {
+    "properties": {
+     "ruled_out": {
+      "title": "Ruled Out",
+      "type": "integer"
+     },
+     "sections": {
+      "items": {
+       "$ref": "#/components/schemas/DossierSection"
+      },
+      "title": "Sections",
+      "type": "array"
+     },
+     "subject": {
+      "$ref": "#/components/schemas/NodeOut"
+     }
+    },
+    "required": [
+     "subject",
+     "sections",
+     "ruled_out"
+    ],
+    "title": "DossierOut",
+    "type": "object"
+   },
+   "DossierSection": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/DossierItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "title",
+     "items"
+    ],
+    "title": "DossierSection",
+    "type": "object"
+   },
+   "EdgeIn": {
+    "description": "Link two entities by hand (e.g. a search result found for a subject).",
+    "properties": {
+     "confidence": {
+      "default": "",
+      "enum": [
+       "",
+       "confirmed",
+       "likely",
+       "possible",
+       "ruled_out"
+      ],
+      "title": "Confidence",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Note",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "integer"
+     },
+     "target": {
+      "title": "Target",
+      "type": "integer"
+     },
+     "type": {
+      "maxLength": 60,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_ -]+$",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "target",
+     "type"
+    ],
+    "title": "EdgeIn",
+    "type": "object"
+   },
    "EdgeOut": {
     "properties": {
+     "confidence": {
+      "default": "",
+      "enum": [
+       "",
+       "confirmed",
+       "likely",
+       "possible",
+       "ruled_out"
+      ],
+      "title": "Confidence",
+      "type": "string"
+     },
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "origin": {
+      "default": "",
+      "title": "Origin",
+      "type": "string"
      },
      "source": {
       "title": "Source",
@@ -380,6 +625,42 @@
      "type"
     ],
     "title": "EdgeOut",
+    "type": "object"
+   },
+   "EdgePatch": {
+    "properties": {
+     "confidence": {
+      "anyOf": [
+       {
+        "enum": [
+         "",
+         "confirmed",
+         "likely",
+         "possible",
+         "ruled_out"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "title": "EdgePatch",
     "type": "object"
    },
    "EntityIdsIn": {
@@ -453,6 +734,17 @@
       "title": "Merge",
       "type": "boolean"
      },
+     "subject": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subject"
+     },
      "value": {
       "anyOf": [
        {
@@ -498,6 +790,12 @@
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "meta": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Meta",
+      "type": "object"
      },
      "sha256": {
       "title": "Sha256",
@@ -581,6 +879,61 @@
      "method"
     ],
     "title": "InstallIn",
+    "type": "object"
+   },
+   "Intake": {
+    "description": "Who the work is for and on what basis (ADR 0018). Printed at the top of the report. All optional.",
+    "properties": {
+     "authorized_by": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Authorized By",
+      "type": "string"
+     },
+     "authorized_on": {
+      "default": "",
+      "maxLength": 10,
+      "title": "Authorized On",
+      "type": "string"
+     },
+     "case_ref": {
+      "default": "",
+      "maxLength": 100,
+      "title": "Case Ref",
+      "type": "string"
+     },
+     "client": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Client",
+      "type": "string"
+     },
+     "legal_basis": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Legal Basis",
+      "type": "string"
+     },
+     "purpose": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Purpose",
+      "type": "string"
+     },
+     "restrictions": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Restrictions",
+      "type": "string"
+     },
+     "retention_until": {
+      "default": "",
+      "maxLength": 10,
+      "title": "Retention Until",
+      "type": "string"
+     }
+    },
+    "title": "Intake",
     "type": "object"
    },
    "JobOut": {
@@ -683,6 +1036,11 @@
      "source": {
       "title": "Source",
       "type": "string"
+     },
+     "subject": {
+      "default": false,
+      "title": "Subject",
+      "type": "boolean"
      },
      "type": {
       "title": "Type",
@@ -1229,6 +1587,11 @@
     "properties": {
      "bin": {
       "title": "Bin",
+      "type": "string"
+     },
+     "manual": {
+      "default": "",
+      "title": "Manual",
       "type": "string"
      },
      "methods": {
@@ -1806,6 +2169,65 @@
     ]
    }
   },
+  "/api/v1/cases/{case_id}/activity": {
+   "get": {
+    "description": "Who did what in this case, newest first (ADR 0018).",
+    "operationId": "get_activity_api_v1_cases__case_id__activity_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 500,
+       "maximum": 5000,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ActivityOut"
+         },
+         "title": "Response Get Activity Api V1 Cases  Case Id  Activity Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Activity",
+    "tags": [
+     "cases"
+    ]
+   }
+  },
   "/api/v1/cases/{case_id}/automations": {
    "get": {
     "operationId": "list_rules_api_v1_cases__case_id__automations_get",
@@ -2011,6 +2433,225 @@
     ]
    }
   },
+  "/api/v1/cases/{case_id}/captures": {
+   "post": {
+    "description": "Save a web page as evidence (ADR 0018): HTML, a screenshot (needs Chromium) and a manifest with the time,\nfinal URL, HTTP status and SHA-256 of each file. Attached to `entity_id`, or to a url entity for the page.",
+    "operationId": "capture_page_api_v1_cases__case_id__captures_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaptureIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EvidenceOut"
+         },
+         "title": "Response Capture Page Api V1 Cases  Case Id  Captures Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Capture Page",
+    "tags": [
+     "notes"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/edges": {
+   "post": {
+    "description": "Link two entities of the case by hand (an existing identical link is updated).",
+    "operationId": "add_edge_api_v1_cases__case_id__edges_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EdgeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EdgeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Edge",
+    "tags": [
+     "cases"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/edges/{edge_id}": {
+   "delete": {
+    "operationId": "delete_edge_api_v1_cases__case_id__edges__edge_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "edge_id",
+      "required": true,
+      "schema": {
+       "title": "Edge Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Edge",
+    "tags": [
+     "cases"
+    ]
+   },
+   "patch": {
+    "description": "Set how sure you are of a link (confirmed / likely / possible / ruled_out, \"\" = not rated) and why.",
+    "operationId": "rate_edge_api_v1_cases__case_id__edges__edge_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "edge_id",
+      "required": true,
+      "schema": {
+       "title": "Edge Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EdgePatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EdgeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rate Edge",
+    "tags": [
+     "cases"
+    ]
+   }
+  },
   "/api/v1/cases/{case_id}/entities": {
    "post": {
     "operationId": "add_entity_api_v1_cases__case_id__entities_post",
@@ -2163,7 +2804,7 @@
     ]
    },
    "patch": {
-    "description": "Rename an entity: change its value and/or its display label. If the new value already exists as an entity\nof the same type in this case: 409, or with merge=true this entity is folded into that one (returned).",
+    "description": "Rename an entity: change its value and/or its display label. If the new value already exists as an entity\nof the same type in this case: 409, or with merge=true this entity is folded into that one (returned).\n`subject` marks / unmarks it as a subject of the case (ADR 0018).",
     "operationId": "edit_entity_api_v1_cases__case_id__entities__entity_id__patch",
     "parameters": [
      {
@@ -3243,7 +3884,7 @@
   },
   "/api/v1/cases/{case_id}/report": {
    "get": {
-    "description": "`html`: printable page (use the browser's Print -> Save as PDF). `md`: Markdown download.",
+    "description": "`html`: printable page (use the browser's Print -> Save as PDF). `md`: Markdown download.\n`confirmed_only`: only links rated confirmed (and what they touch) - for the client version (ADR 0018).",
     "operationId": "get_report_api_v1_cases__case_id__report_get",
     "parameters": [
      {
@@ -3264,6 +3905,16 @@
        "pattern": "^(html|md)$",
        "title": "Format",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "confirmed_only",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Confirmed Only",
+       "type": "boolean"
       }
      }
     ],
@@ -3290,6 +3941,127 @@
     "summary": "Get Report",
     "tags": [
      "reports"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/subjects": {
+   "get": {
+    "description": "Entities marked as subjects of the case (PATCH /entities/{id} {\"subject\": true}).",
+    "operationId": "list_subjects_api_v1_cases__case_id__subjects_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/NodeOut"
+         },
+         "title": "Response List Subjects Api V1 Cases  Case Id  Subjects Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Subjects",
+    "tags": [
+     "subjects"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/subjects/{entity_id}/dossier": {
+   "get": {
+    "description": "Everything linked to this entity (it need not be marked as a subject), grouped by kind.",
+    "operationId": "get_dossier_api_v1_cases__case_id__subjects__entity_id__dossier_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "entity_id",
+      "required": true,
+      "schema": {
+       "title": "Entity Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "depth",
+      "required": false,
+      "schema": {
+       "default": 2,
+       "maximum": 4,
+       "minimum": 1,
+       "title": "Depth",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "include_ruled_out",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Include Ruled Out",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DossierOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Dossier",
+    "tags": [
+     "subjects"
     ]
    }
   },

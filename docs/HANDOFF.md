@@ -127,3 +127,12 @@ Kali checks: after extracting the new code, `make run` once and confirm the old 
 - Automations (event bus), merge on rename clash, web restore (applied at next start), response models for the rest.
 - Owner: no case archive/import/export for now.
 Kali checks: install the new tools from Profile → Tools and run each transform once; report any parse problems.
+
+## Session 7 update (Claude Code, 2026-12-21) - ADR 0018
+114 backend tests; strict TS build; Subjects / Breaches / Report / inspector checked in headless Firefox; breach_intel
+checked once against the live ransomware.live and RansomLook APIs.
+- PI workflow: subjects + dossier, link confidence, intake, activity log, web capture, search launcher, client report.
+- `plugins/breach_intel` (ransomware.live + RansomLook), Case → Breaches page, tracker launcher with the owner's list.
+- gowitness writes its jsonl (title/status/final URL); tools manifest `manual:` (phoneinfoga); chromium declared.
+- Migration 0008 uses plain ADD COLUMN: batch mode would cascade-delete edges (caught by a new upgrade test).
+Kali checks: capture a page (needs chromium), run ransomware_claims on a known victim, mark a subject and print reports.

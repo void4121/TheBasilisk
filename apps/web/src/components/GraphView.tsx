@@ -13,11 +13,20 @@ function applyThemeColors(c: Core): void {
   c.style()
     .selector("node").style({ "border-color": n(900), color: n(300), "text-background-color": n(950) })
     .selector("node:selected").style({ "border-color": n(100), "overlay-color": a400 })
+    .selector("node.subject").style({ width: 50, height: 50, "border-width": 5, "border-style": "double", "border-color": "#facc15", "font-weight": "bold" })
     .selector("edge").style({ "line-color": n(600), "target-arrow-color": n(600), color: n(400), "text-background-color": n(950) })
+    // the analyst's rating of a link (ADR 0018): confirmed / likely solid, possible dashed, ruled out dotted and faint
+    .selector("edge.conf-confirmed").style({ "line-color": "#22c55e", "target-arrow-color": "#22c55e", width: 2.4 })
+    .selector("edge.conf-likely").style({ "line-color": "#38bdf8", "target-arrow-color": "#38bdf8", width: 1.9 })
+    .selector("edge.conf-possible").style({ "line-color": "#f59e0b", "target-arrow-color": "#f59e0b", "line-style": "dashed" })
+    .selector("edge.conf-ruled_out").style({ "line-color": "#ef4444", "target-arrow-color": "#ef4444", "line-style": "dotted", opacity: 0.35 })
+    .selector("node.subject:selected").style({ "border-color": n(100) })
     .selector("edge:selected").style({ "line-color": a400, "target-arrow-color": a400 })
     .selector("edge.hl").style({ "line-color": "#facc15", "target-arrow-color": "#facc15" })
     .update();
 }
+
+const CONF_CLASSES = "conf-confirmed conf-likely conf-possible conf-ruled_out";
 
 export type LayoutName = "tree-lr" | "tree-tb" | "organic" | "circle" | "concentric" | "grid";
 export type EdgeStyle = "auto" | "straight" | "orthogonal" | "curved";
@@ -240,13 +249,20 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
         const id = String(n.id);
         const st = entityStyle(n.type);
         const data = { id, type: n.type, label: n.label || n.value, color: st.color, icon: iconDataUri(st.icon) };
-        if (known.has(id)) { c.getElementById(id).data(data); return; }
+        const cls = n.subject ? "subject" : "";
+        if (known.has(id)) { c.getElementById(id).data(data).toggleClass("subject", !!n.subject); return; }
         added.push(id);
-        c.add({ data, position: pins.current.get(id) ?? { x: 0, y: 0 } });
+        c.add({ data, classes: cls, position: pins.current.get(id) ?? { x: 0, y: 0 } });
       });
       const eids = new Set(edges.map((e) => `e${e.id}`));
       c.edges().filter((e) => !eids.has(e.id())).remove();
-      edges.forEach((e) => { if (c.getElementById(`e${e.id}`).empty()) c.add({ data: { id: `e${e.id}`, source: String(e.source), target: String(e.target), type: e.type } }); });
+      edges.forEach((e) => {
+        const cls = e.confidence ? `conf-${e.confidence}` : "";
+        const label = e.type + (e.confidence ? ` (${e.confidence.replace("_", " ")})` : "");
+        const el = c.getElementById(`e${e.id}`);
+        if (el.empty()) c.add({ data: { id: `e${e.id}`, source: String(e.source), target: String(e.target), type: label }, classes: cls });
+        else el.data("type", label).removeClass(CONF_CLASSES).addClass(cls);
+      });
     });
     const allPinned = added.length > 0 && added.every((id) => pins.current.has(id));
     pins.current.clear();

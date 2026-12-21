@@ -18,12 +18,14 @@
 - Profile → Tools & installs (manifest `tools:`, pkexec/pipx installs) and Appearance themes (ADR 0015).
 - Data folder outside the repo + backups + plain-text case files, several graphs per case (break out), entity rename (ADR 0016).
 - People OSINT + Kali recon tools plugins, more passive sources, automations (event bus), merge on rename, web restore, typed routes (ADR 0017).
+- PI workflow: subjects & dossiers, link confidence, case intake, activity log, web capture, search launcher, breach & ransomware intel, gowitness results file (ADR 0018).
 
 ## Next (suggestions, not agreed yet)
 1. Verify on Kali against the real programs/APIs: recon-ng, OpenVAS, passive footprint, the people tools
    (maigret, sherlock, holehe, theHarvester, phoneinfoga) and recon tools (subfinder, amass, dnsrecon, whatweb,
    httpx-toolkit, gowitness); fix parser differences in each plugin's `backend/parse.py`.
-2. Person → likely emails (name + company domain patterns, checked against theHarvester results).
+2. PI round 2: OpenCorporates officers + OpenSanctions transforms, person → likely emails, photo EXIF/GPS from
+   evidence, subject chronology (dated facts on a timeline), more entity types (vehicle note, date of birth attr).
 3. Case delete/archive, import/export of one case: NOT wanted for now (owner, 2026-12-21).
 
 ## Seams left open on purpose

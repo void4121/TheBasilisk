@@ -1,0 +1,10 @@
+schema_version: 1
+id: breach_intel
+name: Breach & ransomware intel
+version: 0.1.0
+description: Is an organization listed as a ransomware / extortion victim? Searches the public trackers ransomware.live and RansomLook (keyless APIs) and profiles the groups. Stores the trackers' metadata only - never leak-site addresses, downloads or leaked data.
+entry: backend/transforms.py
+settings:
+  - {key: use_ransomware_live, label: Search ransomware.live, type: bool, default: true, help: "api.ransomware.live/v2 (free, no key; may rate-limit)."}
+  - {key: use_ransomlook, label: Search RansomLook, type: bool, default: true, help: "ransomlook.io/api (free, no key; CC BY 4.0)."}
+  - {key: include_name_only, label: Also keep name-only matches, type: bool, default: true, help: "A post that only mentions the organization's name (not its domain) is kept with match = name only; rate it in the dossier. Turn off to keep domain matches only."}

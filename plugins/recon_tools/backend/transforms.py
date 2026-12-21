@@ -189,25 +189,34 @@ async def gowitness(inputs, options):
     shots = _shots_dir(current_run().case_id)
     index_file = shots / "index.json"
     index = json.loads(index_file.read_text()) if index_file.exists() else {}
+    work = _dir("gowitness")
     for e in inputs:
         base = web_target(e.type, e.value)
         for url in (base, base.replace("http://", "https://", 1)):
             before = {p.name for p in shots.iterdir()}
-            lines: list[str] = []
-            try:  # gowitness 3.x
-                async for ln in _tool(["gowitness", "scan", "single", "--url", url, "--screenshot-path", str(shots)], lines):
-                    yield ln
-            except RuntimeError:
-                yield LogLine("retrying with the gowitness 2.x command line")
-                async for ln in _tool(["gowitness", "single", "--screenshot-path", str(shots), url], lines, ok_codes=(0, 1)):
-                    yield ln
+            jsonl = work / "results.jsonl"
+            v3 = ["gowitness", "scan", "single", "--url", url, "--screenshot-path", str(shots)]
+            attempts = [(v3 + ["--write-jsonl", "--write-jsonl-file", str(jsonl)], (0,)),   # 3.x: also save title, status
+                        (v3, (0,)),                                                         # early 3.x
+                        (["gowitness", "single", "--screenshot-path", str(shots), url], (0, 1))]  # 2.x
+            for i, (argv, ok) in enumerate(attempts):
+                try:
+                    async for ln in _tool(argv, [], ok_codes=ok):
+                        yield ln
+                    break
+                except RuntimeError:
+                    if i == len(attempts) - 1:
+                        raise
+                    yield LogLine("retrying with an older gowitness command line")
+            info = parse.gowitness_result(jsonl.read_text(errors="replace") if jsonl.exists() else "", url)
             new = [p for p in shots.iterdir() if p.name not in before and p.suffix.lower() in SHOT_EXT]
             if not new:
-                yield LogLine(f"{url}: no screenshot (not reachable?)")
+                yield LogLine(f"{url}: no screenshot ({info.get('error') or 'not reachable?'})")
                 continue
             for p in new:
-                index[p.name] = {"url": url, "time": time.strftime("%Y-%m-%d %H:%M"), "entity": e.value}
-            yield EntityOut("url", url, attrs={"screenshot": new[0].name})
+                index[p.name] = {"url": url, "time": time.strftime("%Y-%m-%d %H:%M"), "entity": e.value,
+                                 **{k: v for k, v in info.items() if k in ("title", "status", "final_url")}}
+            yield EntityOut("url", url, attrs={"screenshot": new[0].name, **{k: v for k, v in info.items() if k != "error"}})
             yield EdgeOut(e.type, e.value, "url", url, "serves")
     index_file.write_text(json.dumps(index, indent=1))
 

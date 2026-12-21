@@ -56,6 +56,9 @@ def test_gowitness_and_screenshot_tab(client):
     assert job["status"] == "succeeded", log
     by, _ = graph(client, cid)
     assert by[("url", "http://www.example.org")]["attrs"]["screenshot"].endswith(".jpeg")
+    assert by[("url", "http://www.example.org")]["attrs"]["title"] == "Fake Login"      # from --write-jsonl
+    assert by[("url", "http://www.example.org")]["attrs"]["final_url"] == "http://www.example.org/login"
+    assert "ERR_CONNECTION_REFUSED" in log and "retrying" not in log
     r = client.post("/api/v1/plugins/recon_tools/actions/screenshots", json={"case_id": cid, "params": {}}).json()
     assert r["total"] == 1 and r["screenshots"][0]["url"] == "http://www.example.org"
     assert r["screenshots"][0]["data"].startswith("data:image/jpeg;base64,")

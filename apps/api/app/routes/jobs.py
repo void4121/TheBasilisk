@@ -3,12 +3,12 @@ import asyncio
 import json
 from typing import AsyncIterator
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import jobs
+from .. import activity, jobs
 from ..db import SessionLocal, get_session
 from ..models import Job
 from ..schemas import JobOut, RunIn
@@ -26,9 +26,9 @@ def _job(db: Session, job_id: int) -> Job:
 
 
 @router.post("/cases/{case_id}/jobs", response_model=JobOut, status_code=202)
-async def create_job(case_id: int, body: RunIn, db: Session = Depends(get_session)):
+async def create_job(case_id: int, body: RunIn, request: Request, db: Session = Depends(get_session)):
     """Start a transform in the background. Same validation and scope check as a sync run."""
-    return start_transform_job(db, case_id, body)
+    return start_transform_job(db, case_id, body, who=activity.actor(request))
 
 
 @router.get("/cases/{case_id}/jobs", response_model=list[JobOut])

@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import case_files, events, graph, graphs, jobs
+from .. import activity, case_files, events, graph, graphs, jobs
 from ..db import get_session
 from ..models import Case, Edge, Entity, Job
 from ..plugins import find_transform
-from ..schemas import CaseIn, CaseOut, EntityIdsIn, EntityIn, EntityPatch, GraphOut, NodeOut, PathOut, RunIn
+from ..schemas import (ActivityOut, CaseIn, CaseOut, EdgeIn, EdgeOut, EdgePatch, EntityIdsIn, EntityIn, EntityPatch,
+                       GraphOut, NodeOut, PathOut, RunIn)
 from ..sdk import InputEntity
 
 router = APIRouter(prefix="/api/v1/cases", tags=["cases"])
@@ -20,7 +21,20 @@ def _case(db: Session, case_id: int) -> Case:
 
 
 def _ent(e: Entity) -> dict:
-    return {"id": e.id, "type": e.type, "value": e.value, "label": e.label, "attrs": e.attrs, "source": e.source}
+    return {"id": e.id, "type": e.type, "value": e.value, "label": e.label, "attrs": e.attrs, "source": e.source,
+            "subject": bool(e.subject)}
+
+
+def edge_out(e: Edge) -> dict:
+    return {"id": e.id, "source": e.source_id, "target": e.target_id, "type": e.type, "confidence": e.confidence or "",
+            "note": e.note or "", "origin": e.source}
+
+
+def _entity(db: Session, case_id: int, entity_id: int) -> Entity:
+    ent = db.get(Entity, entity_id)
+    if not ent or ent.case_id != case_id:
+        raise HTTPException(404, "entity not found")
+    return ent
 
 
 @router.get("", response_model=list[CaseOut])
@@ -29,21 +43,25 @@ def list_cases(db: Session = Depends(get_session)):
 
 
 @router.post("", response_model=CaseOut)
-def create_case(body: CaseIn, db: Session = Depends(get_session)):
+def create_case(body: CaseIn, request: Request, db: Session = Depends(get_session)):
     case = Case(**body.model_dump())
     db.add(case)
     db.flush()
     graphs.main_graph(db, case.id)
+    activity.log(db, case.id, "case.create", f"created case {case.name!r}", activity.actor(request))
     db.commit()
     case_files.touch(case.id)
     return case
 
 
 @router.put("/{case_id}", response_model=CaseOut)
-def update_case(case_id: int, body: CaseIn, db: Session = Depends(get_session)):
+def update_case(case_id: int, body: CaseIn, request: Request, db: Session = Depends(get_session)):
     case = _case(db, case_id)
+    changed = [k for k, v in body.model_dump().items() if getattr(case, k) != v]
     for k, v in body.model_dump().items():
         setattr(case, k, v)
+    if changed:
+        activity.log(db, case_id, "case.update", "changed " + ", ".join(changed), activity.actor(request))
     db.commit()
     case_files.touch(case_id)
     return case
@@ -55,11 +73,11 @@ def get_graph(case_id: int, db: Session = Depends(get_session)):
     ents = db.scalars(select(Entity).where(Entity.case_id == case_id)).all()
     edges = db.scalars(select(Edge).where(Edge.case_id == case_id)).all()
     return {"nodes": [_ent(e) for e in ents],
-            "edges": [{"id": e.id, "source": e.source_id, "target": e.target_id, "type": e.type} for e in edges]}
+            "edges": [edge_out(e) for e in edges]}
 
 
 @router.post("/{case_id}/entities", response_model=NodeOut)
-def add_entity(case_id: int, body: EntityIn, db: Session = Depends(get_session)):
+def add_entity(case_id: int, body: EntityIn, request: Request, db: Session = Depends(get_session)):
     _case(db, case_id)
     g = graphs.resolve(db, case_id, body.graph_id)
     if g is None:
@@ -67,6 +85,8 @@ def add_entity(case_id: int, body: EntityIn, db: Session = Depends(get_session))
     created: set[int] = set()
     ent = graph.upsert_entity(db, case_id, body.type, body.value, created=created)
     graphs.add_members(db, g.id, {ent.id})
+    if created:
+        activity.log(db, case_id, "entity.add", f"added {ent.type} {ent.value}", activity.actor(request))
     db.commit()
     case_files.touch(case_id)
     if created:
@@ -75,12 +95,15 @@ def add_entity(case_id: int, body: EntityIn, db: Session = Depends(get_session))
 
 
 @router.patch("/{case_id}/entities/{entity_id}", response_model=NodeOut)
-def edit_entity(case_id: int, entity_id: int, body: EntityPatch, db: Session = Depends(get_session)):
+def edit_entity(case_id: int, entity_id: int, body: EntityPatch, request: Request, db: Session = Depends(get_session)):
     """Rename an entity: change its value and/or its display label. If the new value already exists as an entity
-    of the same type in this case: 409, or with merge=true this entity is folded into that one (returned)."""
-    ent = db.get(Entity, entity_id)
-    if not ent or ent.case_id != case_id:
-        raise HTTPException(404, "entity not found")
+    of the same type in this case: 409, or with merge=true this entity is folded into that one (returned).
+    `subject` marks / unmarks it as a subject of the case (ADR 0018)."""
+    ent = _entity(db, case_id, entity_id)
+    who = activity.actor(request)
+    if body.subject is not None and bool(ent.subject) != body.subject:
+        ent.subject = body.subject
+        activity.log(db, case_id, "subject", f"{'marked' if body.subject else 'unmarked'} {ent.type} {ent.value} as subject", who)
     if body.value is not None:
         value = graph.normalize(ent.type, body.value)
         if not value:
@@ -90,6 +113,7 @@ def edit_entity(case_id: int, entity_id: int, body: EntityPatch, db: Session = D
             if clash and not body.merge:
                 raise HTTPException(409, f"this case already has a {ent.type} {value!r}")
             if clash:
+                activity.log(db, case_id, "entity.merge", f"merged {ent.type} {ent.value} into {clash.value}", who)
                 merged = graph.merge_entities(db, ent, clash)
                 if body.label is not None:
                     merged.label = body.label.strip() or merged.value
@@ -98,6 +122,7 @@ def edit_entity(case_id: int, entity_id: int, body: EntityPatch, db: Session = D
                 return _ent(merged)
             if ent.label in ("", ent.value) and body.label is None:
                 ent.label = value  # the label just mirrored the value: keep mirroring it
+            activity.log(db, case_id, "entity.rename", f"renamed {ent.type} {ent.value} to {value}", who)
             ent.value = value
     if body.label is not None:
         ent.label = body.label.strip() or ent.value
@@ -107,10 +132,9 @@ def edit_entity(case_id: int, entity_id: int, body: EntityPatch, db: Session = D
 
 
 @router.delete("/{case_id}/entities/{entity_id}")
-def delete_entity(case_id: int, entity_id: int, db: Session = Depends(get_session)):
-    ent = db.get(Entity, entity_id)
-    if not ent or ent.case_id != case_id:
-        raise HTTPException(404, "entity not found")
+def delete_entity(case_id: int, entity_id: int, request: Request, db: Session = Depends(get_session)):
+    ent = _entity(db, case_id, entity_id)
+    activity.log(db, case_id, "entity.delete", f"deleted {ent.type} {ent.value}", activity.actor(request))
     db.query(Edge).filter((Edge.source_id == entity_id) | (Edge.target_id == entity_id)).delete()
     db.delete(ent)
     db.commit()
@@ -119,19 +143,74 @@ def delete_entity(case_id: int, entity_id: int, db: Session = Depends(get_sessio
 
 
 @router.post("/{case_id}/entities/delete")
-def delete_entities(case_id: int, body: EntityIdsIn, db: Session = Depends(get_session)):
+def delete_entities(case_id: int, body: EntityIdsIn, request: Request, db: Session = Depends(get_session)):
     """Delete many entities of one case (with their edges, notes) in one transaction. Ids from other cases or
     that no longer exist are ignored; returns the ids actually deleted."""
     _case(db, case_id)
     ents = db.scalars(select(Entity).where(Entity.case_id == case_id, Entity.id.in_(set(body.ids)))).all()
     ids = [e.id for e in ents]
     if ids:
+        names = ", ".join(f"{e.type} {e.value}" for e in ents[:20]) + (f" (+{len(ents) - 20} more)" if len(ents) > 20 else "")
+        activity.log(db, case_id, "entity.delete", f"deleted {len(ids)}: {names}", activity.actor(request))
         db.query(Edge).filter(Edge.source_id.in_(ids) | Edge.target_id.in_(ids)).delete(synchronize_session=False)
         for e in ents:
             db.delete(e)
         db.commit()
         case_files.touch(case_id)
     return {"deleted": ids}
+
+
+@router.post("/{case_id}/edges", response_model=EdgeOut)
+def add_edge(case_id: int, body: EdgeIn, request: Request, db: Session = Depends(get_session)):
+    """Link two entities of the case by hand (an existing identical link is updated)."""
+    a, z = _entity(db, case_id, body.source), _entity(db, case_id, body.target)
+    if a.id == z.id:
+        raise HTTPException(400, "an entity cannot link to itself")
+    e = graph.upsert_edge(db, case_id, a.id, z.id, body.type.strip(), "manual")
+    e.confidence, e.note = body.confidence, body.note
+    activity.log(db, case_id, "link.add", f"{a.value} --{e.type}--> {z.value}" + (f" ({body.confidence})" if body.confidence else ""),
+                 activity.actor(request))
+    db.commit()
+    case_files.touch(case_id)
+    return edge_out(e)
+
+
+@router.patch("/{case_id}/edges/{edge_id}", response_model=EdgeOut)
+def rate_edge(case_id: int, edge_id: int, body: EdgePatch, request: Request, db: Session = Depends(get_session)):
+    """Set how sure you are of a link (confirmed / likely / possible / ruled_out, "" = not rated) and why."""
+    e = db.get(Edge, edge_id)
+    if not e or e.case_id != case_id:
+        raise HTTPException(404, "link not found")
+    if body.confidence is not None:
+        e.confidence = body.confidence
+    if body.note is not None:
+        e.note = body.note.strip()
+    a, z = db.get(Entity, e.source_id), db.get(Entity, e.target_id)
+    activity.log(db, case_id, "link.rate", f"{a.value if a else '?'} --{e.type}--> {z.value if z else '?'}: "
+                 f"{e.confidence or 'not rated'}" + (f" ({e.note})" if e.note else ""), activity.actor(request))
+    db.commit()
+    case_files.touch(case_id)
+    return edge_out(e)
+
+
+@router.delete("/{case_id}/edges/{edge_id}")
+def delete_edge(case_id: int, edge_id: int, request: Request, db: Session = Depends(get_session)):
+    e = db.get(Edge, edge_id)
+    if not e or e.case_id != case_id:
+        raise HTTPException(404, "link not found")
+    a, z = db.get(Entity, e.source_id), db.get(Entity, e.target_id)
+    activity.log(db, case_id, "link.delete", f"{a.value if a else '?'} --{e.type}--> {z.value if z else '?'}", activity.actor(request))
+    db.delete(e)
+    db.commit()
+    case_files.touch(case_id)
+    return {"deleted": edge_id}
+
+
+@router.get("/{case_id}/activity", response_model=list[ActivityOut])
+def get_activity(case_id: int, limit: int = Query(500, ge=1, le=5000), db: Session = Depends(get_session)):
+    """Who did what in this case, newest first (ADR 0018)."""
+    _case(db, case_id)
+    return activity.entries(db, case_id, limit)
 
 
 @router.get("/{case_id}/path", response_model=PathOut)
@@ -146,7 +225,7 @@ def find_path(case_id: int, source: int, target: int, db: Session = Depends(get_
     return {"found": found is not None, "nodes": found[0] if found else [], "edges": found[1] if found else []}
 
 
-def start_transform_job(db: Session, case_id: int, body: RunIn, auto: dict | None = None) -> Job:
+def start_transform_job(db: Session, case_id: int, body: RunIn, auto: dict | None = None, who: str = "") -> Job:
     """Validate a transform run (incl. the scope check for active transforms) and start it as a job.
 
     This is the ONLY way transforms are started; both the sync run endpoint and /jobs call it.
@@ -169,6 +248,9 @@ def start_transform_job(db: Session, case_id: int, body: RunIn, auto: dict | Non
         if bad:
             raise HTTPException(403, f"out of scope for active transform: {', '.join(bad)}")
     inputs = [InputEntity(e.type, e.value, e.attrs) for e in ents]
+    names = ", ".join(e.value for e in ents[:10]) + (f" (+{len(ents) - 10} more)" if len(ents) > 10 else "")
+    activity.log(db, case_id, "run", f"{body.transform} on {names}", "automation" if auto else who)
+    db.commit()
     return jobs.manager.submit_transform(case_id, body.transform, fn, inputs, [e.id for e in ents], body.options,
                                         meta.timeout,
                                         target_graph.id, auto)

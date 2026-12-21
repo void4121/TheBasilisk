@@ -28,6 +28,11 @@ export type PluginInfo = S["PluginOut"];
 export type SettingValue = string | number | boolean | null;
 export type PluginSetting = S["PluginSettingOut"];
 export type AutoRule = S["AutoRuleOut"];
+export type Intake = S["Intake"];
+export type Confidence = S["EdgeOut"]["confidence"];
+export type Activity = S["ActivityOut"];
+export type Dossier = S["DossierOut"];
+export type DossierItem = S["DossierItem"];
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api/v1${path}`, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
@@ -56,8 +61,18 @@ export const api = {
   updateCase: (id: number, c: Omit<Case, "id">) => req<Case>(`/cases/${id}`, { method: "PUT", body: JSON.stringify(c) }),
   graph: (id: number) => req<{ nodes: Node[]; edges: Edge[] }>(`/cases/${id}/graph`),
   addEntity: (id: number, type: string, value: string, graph_id: number | null = null) => req<Node>(`/cases/${id}/entities`, post({ type, value, graph_id })),
-  editEntity: (id: number, eid: number, patch: { value?: string; label?: string; merge?: boolean }) =>
+  editEntity: (id: number, eid: number, patch: { value?: string; label?: string; merge?: boolean; subject?: boolean }) =>
     req<Node>(`/cases/${id}/entities/${eid}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  addEdge: (id: number, source: number, target: number, type: string, confidence: Confidence = "", note = "") =>
+    req<Edge>(`/cases/${id}/edges`, post({ source, target, type, confidence, note })),
+  rateEdge: (id: number, edgeId: number, patch: { confidence?: Confidence; note?: string }) =>
+    req<Edge>(`/cases/${id}/edges/${edgeId}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deleteEdge: (id: number, edgeId: number) => req<{ deleted: number }>(`/cases/${id}/edges/${edgeId}`, { method: "DELETE" }),
+  subjects: (id: number) => req<Node[]>(`/cases/${id}/subjects`),
+  dossier: (id: number, eid: number, depth = 2, includeRuledOut = false) =>
+    req<Dossier>(`/cases/${id}/subjects/${eid}/dossier?depth=${depth}&include_ruled_out=${includeRuledOut}`),
+  activity: (id: number) => req<Activity[]>(`/cases/${id}/activity`),
+  capture: (id: number, url: string, entity_id: number | null, note = "") => req<EvidenceItem[]>(`/cases/${id}/captures`, post({ url, entity_id, note })),
   graphs: (id: number) => req<CaseGraph[]>(`/cases/${id}/graphs`),
   createGraph: (id: number, name: string) => req<CaseGraph>(`/cases/${id}/graphs`, post({ name })),
   renameGraph: (id: number, gid: number, name: string) => req<CaseGraph>(`/cases/${id}/graphs/${gid}`, { method: "PATCH", body: JSON.stringify({ name }) }),
@@ -92,7 +107,7 @@ export const api = {
   deleteView: (id: number, viewId: number) => req(`/cases/${id}/views/${viewId}`, { method: "DELETE" }),
   path: (id: number, source: number, target: number) => req<PathResult>(`/cases/${id}/path?source=${source}&target=${target}`),
   timeline: (id: number) => req<TimelineEvent[]>(`/cases/${id}/timeline`),
-  reportUrl: (id: number, format: "html" | "md") => `/api/v1/cases/${id}/report?format=${format}`,
+  reportUrl: (id: number, format: "html" | "md", confirmedOnly = false) => `/api/v1/cases/${id}/report?format=${format}${confirmedOnly ? "&confirmed_only=true" : ""}`,
   plugins: () => req<PluginInfo[]>("/plugins"),
   pluginSettings: (id: string) => req<PluginSetting[]>(`/plugins/${id}/settings`),
   savePluginSettings: (id: string, values: Record<string, SettingValue>) =>

@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-import os, sys
+import json, os, sys
 a = sys.argv[1:]
 if a[:2] != ["scan", "single"]:
     sys.exit(2)
 url = a[a.index("--url") + 1]; d = a[a.index("--screenshot-path") + 1]
+out = a[a.index("--write-jsonl-file") + 1] if "--write-jsonl-file" in a else None
 if url.startswith("https"):
-    sys.exit(0)  # pretend https is not reachable: no file
-open(os.path.join(d, url.replace("://", "---").replace("/", "-") + ".jpeg"), "wb").write(b"\xff\xd8\xff\xe0fakejpeg")
+    rec = {"url": url, "failed": True, "failed_reason": "net::ERR_CONNECTION_REFUSED"}
+else:
+    open(os.path.join(d, url.replace("://", "---").replace("/", "-") + ".jpeg"), "wb").write(b"\xff\xd8\xff\xe0fakejpeg")
+    rec = {"url": url, "final_url": url + "/login", "response_code": 200, "title": "Fake Login", "file_name": "x.jpeg"}
+if out:
+    with open(out, "a") as f:
+        f.write(json.dumps(rec) + "\n")

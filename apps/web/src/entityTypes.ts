@@ -19,9 +19,11 @@ export const ENTITY_CATALOG: EntityType[] = [
   { id: "account", label: "Online account", category: "People", color: "#34d399", icon: "user", example: "https://github.com/jdoe" },
   { id: "company", label: "Organization", category: "Organization", color: "#facc15", icon: "building", example: "Example Corp" },
   { id: "location", label: "Location", category: "Organization", color: "#fbbf24", icon: "pin", example: "Berlin, DE" },
+  { id: "address", label: "Street address", category: "People", color: "#fcd34d", icon: "pin", example: "1 Main St, Springfield, IL" },
   { id: "software", label: "Software / CPE", category: "Findings", color: "#e879f9", icon: "box", example: "cpe:/a:nginx:nginx:1.18" },
   { id: "vulnerability", label: "Vulnerability", category: "Findings", color: "#ef4444", icon: "shield", example: "CVE-2021-44228" },
   { id: "breach", label: "Data breach", category: "Findings", color: "#dc2626", icon: "lock", example: "Adobe" },
+  { id: "threat_actor", label: "Threat actor / ransomware group", category: "Findings", color: "#b91c1c", icon: "target", example: "lockbit3" },
   { id: "bucket", label: "Cloud bucket", category: "Findings", color: "#f59e0b", icon: "box", example: "https://acme-backup.s3.amazonaws.com/" },
 ];
 

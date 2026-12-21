@@ -1,11 +1,12 @@
 // Right-hand panel of the graph: case overview when nothing is selected, otherwise details of the
 // selection, the transforms that apply to it, and the selected entity's notes and evidence.
 import { FormEvent, ReactNode, useMemo, useState } from "react";
-import { api, Node, TransformInfo } from "../api";
+import { api, Edge, Node, TransformInfo } from "../api";
 import { entityStyle } from "../entityTypes";
 import { Icon } from "../icons";
 import { btn, input, primary, sectionTitle } from "../ui";
 import EvidenceList from "./EvidenceList";
+import LinkList from "./LinkList";
 import NotesList from "./NotesList";
 
 export type RunnableTransform = TransformInfo & { plugin: string };
@@ -13,6 +14,7 @@ export type RunnableTransform = TransformInfo & { plugin: string };
 interface Props {
   caseId: number;
   nodes: Node[];
+  edges: Edge[];
   selNodes: Node[];
   transforms: RunnableTransform[];
   onRun: (transformId: string) => void;
@@ -26,6 +28,7 @@ interface Props {
   onBreakOut?: () => void;
   onRemoveFromGraph?: () => void;
   graphName?: string;
+  onOpenDossier?: (id: number) => void;
 }
 
 function Section({ title, children, defaultOpen = true, right }: { title: string; children: ReactNode; defaultOpen?: boolean; right?: ReactNode }) {
@@ -47,8 +50,10 @@ export default function Inspector(p: Props) {
   const one = p.selNodes.length === 1 ? p.selNodes[0] : null;
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      {one ? <Details key={one.id} caseId={p.caseId} node={one} editing={p.editId === one.id} setEditing={(on) => p.setEditId(on ? one.id : null)} onChanged={p.onChanged} say={p.say} />
+      {one ? <Details key={one.id} caseId={p.caseId} node={one} editing={p.editId === one.id} setEditing={(on) => p.setEditId(on ? one.id : null)} onChanged={p.onChanged} say={p.say} onOpenDossier={p.onOpenDossier} />
         : <Multi nodes={p.selNodes} />}
+      {one && <Section title={`Links (${p.edges.filter((e) => e.source === one.id || e.target === one.id).length})`} defaultOpen={one.subject || one.type === "person"}>
+        <LinkList key={one.id} caseId={p.caseId} node={one} nodes={p.nodes} edges={p.edges} onChanged={p.onChanged} say={p.say} /></Section>}
       <Section title={`Transforms (${p.transforms.length})`}><Transforms transforms={p.transforms} onRun={p.onRun} /></Section>
       {one && <Section title="Notes" defaultOpen={false}><NotesList key={one.id} caseId={p.caseId} entityId={one.id} /></Section>}
       {one && <Section title="Evidence" defaultOpen={false}><EvidenceList key={`e${one.id}`} caseId={p.caseId} entityId={one.id} /></Section>}
@@ -65,9 +70,9 @@ export default function Inspector(p: Props) {
   );
 }
 
-interface DetailsProps { caseId: number; node: Node; editing: boolean; setEditing: (on: boolean) => void; onChanged: () => void; say: (m: string) => void }
+interface DetailsProps { caseId: number; node: Node; editing: boolean; setEditing: (on: boolean) => void; onChanged: () => void; say: (m: string) => void; onOpenDossier?: (id: number) => void }
 
-function Details({ caseId, node, editing, setEditing, onChanged, say }: DetailsProps) {
+function Details({ caseId, node, editing, setEditing, onChanged, say, onOpenDossier }: DetailsProps) {
   const st = entityStyle(node.type);
   const attrs = Object.entries(node.attrs ?? {}).filter(([, v]) => v !== "" && v !== null && v !== undefined);
   const [copied, setCopied] = useState(false);
@@ -83,6 +88,13 @@ function Details({ caseId, node, editing, setEditing, onChanged, say }: DetailsP
         </div>
         <button className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" onClick={() => setEditing(!editing)} title="Rename (or double-click the node)"><Icon name="edit" size={15} /></button>
         <button className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" onClick={copy} title="Copy value"><Icon name={copied ? "check" : "copy"} size={15} /></button>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+        <button className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${node.subject ? "border-yellow-500/60 bg-yellow-500/10 text-yellow-300" : "border-zinc-700 text-zinc-400 hover:text-zinc-200"}`}
+          title="A subject is a person or organization this case is about: it gets a dossier"
+          onClick={() => api.editEntity(caseId, node.id, { subject: !node.subject }).then(onChanged).catch((e) => say(String(e)))}>
+          <Icon name="user" size={12} />{node.subject ? "Subject" : "Mark as subject"}</button>
+        {onOpenDossier && <button className="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-200" onClick={() => onOpenDossier(node.id)}><Icon name="file" size={12} />Open dossier</button>}
       </div>
       {editing && <EditForm caseId={caseId} node={node} onDone={(changed) => { setEditing(false); if (changed) onChanged(); }} say={say} />}
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">

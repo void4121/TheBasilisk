@@ -32,7 +32,7 @@ export default function ToolsPage() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <h1 className="text-xl font-semibold">Tools & installs</h1>
-          <p className="text-sm text-zinc-400">Programs the plugins run. <b>Install</b> uses Kali's own password window (the app never sees your password); pipx installs need no password.</p>
+          <p className="text-sm text-zinc-400">Programs the plugins run. <b>Install</b> uses Kali's own password window (the app never sees your password); pipx installs need no password. Programs are found on your PATH and in <code>~/.local/bin</code> and <code>~/go/bin</code>.</p>
         </div>
         <button className={btn} onClick={() => void load()}><Icon name="activity" size={14} />Re-check</button>
       </div>
@@ -62,6 +62,11 @@ export default function ToolsPage() {
                 <div className="min-w-0 flex-1">
                   <div className="font-mono text-sm">{t.bin}<span className="ml-2 font-sans text-xs text-zinc-500">{t.purpose}</span></div>
                   <div className="truncate text-xs text-zinc-500">{t.path ? `${t.path}${t.version ? ` · ${t.version}` : ""}` : "not installed"}</div>
+                  {!t.path && t.manual && <div className="mt-1.5 flex items-start gap-2 rounded-md bg-zinc-950 p-2 text-xs leading-5 text-zinc-300">
+                    <span className="flex-1 select-text">{t.manual}</span>
+                    {t.manual.includes("run: ") && <button className="shrink-0 text-zinc-500 hover:text-zinc-200" title="Copy the command"
+                      onClick={() => copy(t.manual.replace(/^.*?run: /, "").replace(/ - then .*$/, ""))}><Icon name={copied && t.manual.includes(copied) ? "check" : "copy"} size={13} /></button>}
+                  </div>}
                 </div>
                 {!t.path && t.methods.map((m) => (
                   <div key={m.method} className="flex items-center gap-1">

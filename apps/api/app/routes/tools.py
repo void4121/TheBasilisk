@@ -35,7 +35,7 @@ async def list_tools():
     current = tools.running()
     return {
         "running": current.info() if current else None,
-        "tools": [{"plugin_id": p.id, "plugin": p.name, "bin": t["bin"], "purpose": t["purpose"], "path": path,
+        "tools": [{"plugin_id": p.id, "plugin": p.name, "bin": t["bin"], "purpose": t["purpose"], "path": path, "manual": t.get("manual", ""),
                    "version": v, "methods": [{"method": m, "package": t[m], "command": tools.copy_command(m, t[m])}
                                              for m in tools.METHODS if t.get(m)]}
                   for (p, t), path, v in zip(rows, paths, versions)],

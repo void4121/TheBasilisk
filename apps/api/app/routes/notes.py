@@ -10,11 +10,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import case_files, config
+from .. import activity, capture as web_capture, case_files, config, graph
 from ..db import get_session
 from ..models import Entity, Evidence, Note, as_utc, now
 from .cases import _case
-from ..schemas import EvidenceOut, NoteOut
+from ..schemas import CaptureIn, EvidenceOut, NoteOut
 
 router = APIRouter(prefix="/api/v1/cases/{case_id}", tags=["notes"])
 CONTROL = re.compile(r"[\x00-\x1f\x7f/\\]")
@@ -39,7 +39,7 @@ def note_out(n: Note) -> dict:
 
 def evidence_out(e: Evidence) -> dict:
     return {"id": e.id, "entity_id": e.entity_id, "filename": e.filename, "description": e.description,
-            "size": e.size, "sha256": e.sha256, "created_at": as_utc(e.created_at).isoformat()}
+            "size": e.size, "sha256": e.sha256, "created_at": as_utc(e.created_at).isoformat(), "meta": e.meta or {}}
 
 
 @router.get("/notes", response_model=list[NoteOut])
@@ -53,11 +53,12 @@ def list_notes(case_id: int, entity_id: int | None = None, db: Session = Depends
 
 
 @router.post("/notes", response_model=NoteOut)
-def add_note(case_id: int, body: NoteIn, db: Session = Depends(get_session)):
+def add_note(case_id: int, body: NoteIn, request: Request, db: Session = Depends(get_session)):
     _case(db, case_id)
     _entity_check(db, case_id, body.entity_id)
     n = Note(case_id=case_id, entity_id=body.entity_id, body=body.body)
     db.add(n)
+    activity.log(db, case_id, "note.add", body.body[:120], activity.actor(request))
     db.commit()
     case_files.touch(case_id)
     return note_out(n)
@@ -75,10 +76,11 @@ def edit_note(case_id: int, note_id: int, body: NoteIn, db: Session = Depends(ge
 
 
 @router.delete("/notes/{note_id}")
-def delete_note(case_id: int, note_id: int, db: Session = Depends(get_session)):
+def delete_note(case_id: int, note_id: int, request: Request, db: Session = Depends(get_session)):
     n = db.get(Note, note_id)
     if not n or n.case_id != case_id:
         raise HTTPException(404, "note not found")
+    activity.log(db, case_id, "note.delete", n.body[:120], activity.actor(request))
     db.delete(n)
     db.commit()
     case_files.touch(case_id)
@@ -137,6 +139,7 @@ async def upload_evidence(case_id: int, request: Request, filename: str = Query(
         raise
     ev = Evidence(case_id=case_id, entity_id=entity_id, filename=name, description=description, size=size, sha256=sha)
     db.add(ev)
+    activity.log(db, case_id, "evidence.add", f"uploaded {name} sha256={sha}", activity.actor(request))
     db.commit()
     case_files.touch(case_id)
     return evidence_out(ev)
@@ -153,10 +156,11 @@ def download_evidence(case_id: int, evidence_id: int, db: Session = Depends(get_
 
 
 @router.delete("/evidence/{evidence_id}")
-def delete_evidence(case_id: int, evidence_id: int, db: Session = Depends(get_session)):
+def delete_evidence(case_id: int, evidence_id: int, request: Request, db: Session = Depends(get_session)):
     ev = db.get(Evidence, evidence_id)
     if not ev or ev.case_id != case_id:
         raise HTTPException(404, "evidence not found")
+    activity.log(db, case_id, "evidence.delete", f"deleted {ev.filename} sha256={ev.sha256}", activity.actor(request))
     sha = ev.sha256
     db.delete(ev)
     db.commit()
@@ -164,3 +168,48 @@ def delete_evidence(case_id: int, evidence_id: int, db: Session = Depends(get_se
     if not db.scalar(select(Evidence).where(Evidence.case_id == case_id, Evidence.sha256 == sha)):
         (_evidence_dir(case_id) / sha).unlink(missing_ok=True)
     return {"deleted": evidence_id}
+
+
+def store_bytes(case_id: int, data: bytes) -> str:
+    """Write bytes into the case's evidence folder (named by their SHA-256) and return the hash."""
+    sha = hashlib.sha256(data).hexdigest()
+    target = _evidence_dir(case_id) / sha
+    if not target.exists():
+        fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".capture-")
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, target)
+    return sha
+
+
+@router.post("/captures", response_model=list[EvidenceOut])
+async def capture_page(case_id: int, body: CaptureIn, request: Request, db: Session = Depends(get_session)):
+    """Save a web page as evidence (ADR 0018): HTML, a screenshot (needs Chromium) and a manifest with the time,
+    final URL, HTTP status and SHA-256 of each file. Attached to `entity_id`, or to a url entity for the page."""
+    _case(db, case_id)
+    _entity_check(db, case_id, body.entity_id)
+    try:
+        url = web_capture.check_url(body.url)
+        got = await web_capture.capture(url)
+    except web_capture.CaptureError as exc:
+        raise HTTPException(400, str(exc)) from None
+    entity_id = body.entity_id
+    if entity_id is None:
+        entity_id = graph.upsert_entity(db, case_id, "url", url).id
+    elif (target := db.get(Entity, entity_id)) and target.value != url:  # an account whose value IS the URL needs no extra node
+        page = graph.upsert_entity(db, case_id, "url", url)   # keep the page itself in the graph, linked
+        graph.upsert_edge(db, case_id, entity_id, page.id, "captured_page", "capture")
+    meta = {k: v for k, v in got["meta"].items() if k not in ("files", "headers", "user_agent")}
+    out = []
+    for name, data, part in got["files"]:
+        sha = store_bytes(case_id, data)
+        desc = (body.note + " | " if body.note else "") + f"Web capture of {url} at {meta['captured_at']} UTC ({part})"
+        ev = Evidence(case_id=case_id, entity_id=entity_id, filename=name, description=desc[:2000], size=len(data), sha256=sha,
+                      meta={**meta, "part": part})
+        db.add(ev)
+        out.append(ev)
+    activity.log(db, case_id, "capture", f"captured {url} (status {meta.get('status', '?')}, {len(out)} files"
+                 + (f"; {'; '.join(got['warnings'])}" if got["warnings"] else "") + ")", activity.actor(request))
+    db.commit()
+    case_files.touch(case_id)
+    return [evidence_out(e) for e in out]

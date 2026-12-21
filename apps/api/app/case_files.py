@@ -59,7 +59,16 @@ def render_text(d: dict, graphs: list[tuple[CaseGraph, list[int]]], folder: Path
     out = [rule, f"CASE {c.id}: {c.name}", f"written {d['generated']} (rewritten automatically on every change)", rule, ""]
     if c.description:
         out += [c.description, ""]
+    if d["intake"]:
+        out += ["ENGAGEMENT", *(f"  {k + ':':<16} {v}" for k, v in d["intake"]), ""]
     out += ["SCOPE", *(f"  {s}" for s in (c.scope.splitlines() or ["(none: unrestricted)"])), ""]
+    for sj in d["subjects"]:
+        out += [rule, f"SUBJECT: {sj['entity'].label or sj['entity'].value}  ({sj['entity'].type})", rule]
+        for sec in sj["sections"]:
+            out += ["", f"[{sec['title']}]"]
+            out += [f"  {i['entity']['value']:<40} {report.CONF_LABEL.get(i['via']['confidence'], ''):<10} via {' -> '.join(i['path'][:-1])}"
+                    + (f"  ({i['via']['note']})" if i["via"]["note"] else "") for i in sec["items"]]
+        out.append("")
     out += ["SUMMARY", *(f"  {t:<14} {n}" for t, n in sorted(d["counts"].items())), ""]
     by_id = {e.id: e for items in d["grouped"].values() for e in items}
     for g, ids in graphs:
@@ -75,8 +84,9 @@ def render_text(d: dict, graphs: list[tuple[CaseGraph, list[int]]], folder: Path
                 attrs = report._attrs(e)
                 out.append(f"  {e.value}{label}" + (f"\n      {attrs}" if attrs else ""))
         shown = set(ids)
-        links = [(a, t, z) for a, t, z in d["edges"] if a.id in shown and z.id in shown]
-        out += ["", f"LINKS ({len(links)})", *(f"  {a.value}  --{t}-->  {z.value}" for a, t, z in links), ""]
+        links = [(a, e, z) for a, e, z in d["links"] if a.id in shown and z.id in shown]
+        out += ["", f"LINKS ({len(links)})", *(f"  {a.value}  --{e.type}-->  {z.value}" + (f"  [{e.confidence}]" if e.confidence else "")
+                                               + (f"  {e.note}" if e.note else "") for a, e, z in links), ""]
     out += [rule, "NOTES", rule]
     for n, e in d["notes"]:
         out += ["", f"--- {report._ts(n.created_at)[:16]}" + (f" about {e.type} {e.value}" if e else ""), n.body]
@@ -112,8 +122,8 @@ def export_case(db: Session, case_id: int) -> Path | None:
         "case.txt": render_text(d, graphs, folder),
         "entities.csv": _csv([["id", "type", "value", "label", "source", "graphs", "attrs"]] +
                              [[e.id, e.type, e.value, e.label, e.source, "; ".join(in_graphs[e.id]), json.dumps(e.attrs)] for e in ents]),
-        "links.csv": _csv([["from_type", "from", "link", "to_type", "to"]] +
-                          [[a.type, a.value, t, z.type, z.value] for a, t, z in d["edges"]]),
+        "links.csv": _csv([["from_type", "from", "link", "to_type", "to", "confidence", "note"]] +
+                          [[a.type, a.value, e.type, z.type, z.value, e.confidence, e.note] for a, e, z in d["links"] + d["ruled_out"]]),
         "report.md": report.render_markdown(d),
     }
     for name, text in files.items():

@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""FAKE headless Chromium for capture tests: --screenshot=FILE writes a tiny PNG, --dump-dom prints the 'DOM'."""
+import sys
+a = sys.argv[1:]
+assert "--headless=new" in a and any(x.startswith("--user-data-dir=") for x in a)
+url = a[-1]
+for x in a:
+    if x.startswith("--screenshot="):
+        open(x.split("=", 1)[1], "wb").write(b"\x89PNG\r\n\x1a\nfakepng")
+if "--dump-dom" in a:
+    print(f"<html><body><h1>Rendered {url}</h1></body></html>")
