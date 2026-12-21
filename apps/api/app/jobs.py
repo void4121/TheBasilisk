@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from sqlalchemy import delete, select, update
 
-from . import config, graph, settings
+from . import case_files, config, graph, settings
 from .db import SessionLocal
 from .models import Job, JobLog, as_utc, now
 from .sdk import _RUN, EdgeOut, EntityOut, InputEntity, LogLine, RunContext
@@ -109,17 +109,20 @@ class JobManager:
         await asyncio.gather(*tasks, return_exceptions=True)
 
     def submit_transform(self, case_id: int, target: str, fn: Callable, inputs: list[InputEntity],
-                         entity_ids: list[int], options: dict, timeout: float | None = None) -> Job:
-        """Persist a queued job for an already validated (and scope-checked) transform and start it."""
+                         entity_ids: list[int], options: dict, timeout: float | None = None,
+                         graph_id: int | None = None) -> Job:
+        """Persist a queued job for an already validated (and scope-checked) transform and start it.
+
+        Its results are shown in graph `graph_id` of the case (None = the main graph)."""
         with SessionLocal() as db:
             job = Job(case_id=case_id, kind="transform", target=target,
-                      params={"entity_ids": entity_ids, "options": options})
+                      params={"entity_ids": entity_ids, "options": options, "graph_id": graph_id})
             db.add(job)
             db.commit()
         live = _Live(case_id=case_id, secrets=[v for v in settings.secret_values(target.partition(".")[0]) if len(v) >= 4])
         self._live[job.id] = live
         live.task = asyncio.create_task(self._run_transform(job.id, target, fn, inputs, options,
-                                                            timeout or config.TRANSFORM_TIMEOUT))
+                                                            timeout or config.TRANSFORM_TIMEOUT, graph_id))
         live.task.add_done_callback(lambda _t, jid=job.id: self._finish_if_live(jid))
         return job
 
@@ -167,7 +170,7 @@ class JobManager:
             live.subscribers.discard(queue)
 
     async def _run_transform(self, job_id: int, target: str, fn: Callable, inputs: list[InputEntity],
-                             options: dict, timeout: float) -> None:
+                             options: dict, timeout: float, graph_id: int | None = None) -> None:
         status, error, result = "failed", "", {}
         _RUN.set(RunContext(target.partition(".")[0], self._live[job_id].case_id, job_id))  # task-local copy
         try:
@@ -184,8 +187,10 @@ class JobManager:
                             results.append(item)
                             self._emit(job_id, "result", _describe(item))
                 with SessionLocal() as db:
-                    result = graph.apply_results(db, self._live[job_id].case_id, results, f"transform:{target}")
+                    result = graph.apply_results(db, self._live[job_id].case_id, results, f"transform:{target}",
+                                                 graph_id)
                     db.commit()
+                case_files.touch(self._live[job_id].case_id)
                 status = "succeeded"
         except asyncio.CancelledError:
             status, error = "cancelled", "server shut down" if self._closing else "cancelled by user"

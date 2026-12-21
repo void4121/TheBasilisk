@@ -1,10 +1,10 @@
 // Right-hand panel of the graph: case overview when nothing is selected, otherwise details of the
 // selection, the transforms that apply to it, and the selected entity's notes and evidence.
-import { ReactNode, useMemo, useState } from "react";
-import type { Node, TransformInfo } from "../api";
+import { FormEvent, ReactNode, useMemo, useState } from "react";
+import { api, Node, TransformInfo } from "../api";
 import { entityStyle } from "../entityTypes";
 import { Icon } from "../icons";
-import { input, sectionTitle } from "../ui";
+import { btn, input, primary, sectionTitle } from "../ui";
 import EvidenceList from "./EvidenceList";
 import NotesList from "./NotesList";
 
@@ -18,6 +18,14 @@ interface Props {
   onRun: (transformId: string) => void;
   onDelete: () => void;
   onSelectType: (type: string) => void;
+  /** Entity whose rename form is open (set by double-click / context menu), or null. */
+  editId: number | null;
+  setEditId: (id: number | null) => void;
+  onChanged: () => void;
+  say: (msg: string) => void;
+  onBreakOut?: () => void;
+  onRemoveFromGraph?: () => void;
+  graphName?: string;
 }
 
 function Section({ title, children, defaultOpen = true, right }: { title: string; children: ReactNode; defaultOpen?: boolean; right?: ReactNode }) {
@@ -39,20 +47,27 @@ export default function Inspector(p: Props) {
   const one = p.selNodes.length === 1 ? p.selNodes[0] : null;
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      {one ? <Details node={one} /> : <Multi nodes={p.selNodes} />}
+      {one ? <Details key={one.id} caseId={p.caseId} node={one} editing={p.editId === one.id} setEditing={(on) => p.setEditId(on ? one.id : null)} onChanged={p.onChanged} say={p.say} />
+        : <Multi nodes={p.selNodes} />}
       <Section title={`Transforms (${p.transforms.length})`}><Transforms transforms={p.transforms} onRun={p.onRun} /></Section>
       {one && <Section title="Notes" defaultOpen={false}><NotesList key={one.id} caseId={p.caseId} entityId={one.id} /></Section>}
       {one && <Section title="Evidence" defaultOpen={false}><EvidenceList key={`e${one.id}`} caseId={p.caseId} entityId={one.id} /></Section>}
-      <div className="p-4">
-        <button className="inline-flex items-center gap-1.5 text-sm text-red-400 hover:text-red-300" onClick={p.onDelete}>
-          <Icon name="trash" size={14} />Delete {one ? "entity" : `${p.selNodes.length} entities`}
+      <div className="flex flex-col items-start gap-2 p-4 text-sm">
+        {p.onBreakOut && <button className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-zinc-100" onClick={p.onBreakOut} title="Put this and everything linked below it in its own graph">
+          <Icon name="layers" size={14} />Break out into new graph</button>}
+        {p.onRemoveFromGraph && <button className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-zinc-100" onClick={p.onRemoveFromGraph}>
+          <Icon name="minus" size={14} />Remove from "{p.graphName}" (keep in case)</button>}
+        <button className="inline-flex items-center gap-1.5 text-red-400 hover:text-red-300" onClick={p.onDelete}>
+          <Icon name="trash" size={14} />Delete {one ? "entity" : `${p.selNodes.length} entities`} from case
         </button>
       </div>
     </div>
   );
 }
 
-function Details({ node }: { node: Node }) {
+interface DetailsProps { caseId: number; node: Node; editing: boolean; setEditing: (on: boolean) => void; onChanged: () => void; say: (m: string) => void }
+
+function Details({ caseId, node, editing, setEditing, onChanged, say }: DetailsProps) {
   const st = entityStyle(node.type);
   const attrs = Object.entries(node.attrs ?? {}).filter(([, v]) => v !== "" && v !== null && v !== undefined);
   const [copied, setCopied] = useState(false);
@@ -66,13 +81,40 @@ function Details({ node }: { node: Node }) {
           <div className="break-all font-mono text-sm text-zinc-100">{node.value}</div>
           {node.label && node.label !== node.value && <div className="text-xs text-zinc-400">{node.label}</div>}
         </div>
-        <button className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" onClick={copy} title="Copy value"><Icon name={copied ? "right" : "copy"} size={15} /></button>
+        <button className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" onClick={() => setEditing(!editing)} title="Rename (or double-click the node)"><Icon name="edit" size={15} /></button>
+        <button className="rounded p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" onClick={copy} title="Copy value"><Icon name={copied ? "check" : "copy"} size={15} /></button>
       </div>
+      {editing && <EditForm caseId={caseId} node={node} onDone={(changed) => { setEditing(false); if (changed) onChanged(); }} say={say} />}
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt className="text-zinc-500">source</dt><dd className="text-zinc-300">{node.source}</dd>
         {attrs.map(([k, v]) => <Attr key={k} k={k} v={v} />)}
       </dl>
     </div>
+  );
+}
+
+function EditForm({ caseId, node, onDone, say }: { caseId: number; node: Node; onDone: (changed: boolean) => void; say: (m: string) => void }) {
+  const [value, setValue] = useState(node.value);
+  const [label, setLabel] = useState(node.label && node.label !== node.value ? node.label : "");
+  const [busy, setBusy] = useState(false);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const oldLabel = node.label && node.label !== node.value ? node.label : "";
+    const patch = { ...(value.trim() !== node.value ? { value: value.trim() } : {}), ...(label.trim() !== oldLabel ? { label: label.trim() } : {}) };
+    if (Object.keys(patch).length === 0) { onDone(false); return; }
+    setBusy(true);
+    try { await api.editEntity(caseId, node.id, patch); onDone(true); }
+    catch (err) { say(err instanceof Error ? err.message : String(err)); setBusy(false); }
+  };
+  return (
+    <form onSubmit={save} className="mt-3 space-y-2 rounded-lg border border-zinc-700 bg-zinc-900 p-3" onKeyDown={(e) => { if (e.key === "Escape") onDone(false); }}>
+      <label className="block"><span className="mb-1 block text-xs text-zinc-500">Value <span className="text-zinc-600">(what transforms use)</span></span>
+        <input autoFocus className={`${input} w-full font-mono`} value={value} onChange={(e) => setValue(e.target.value)} onFocus={(e) => e.target.select()} /></label>
+      <label className="block"><span className="mb-1 block text-xs text-zinc-500">Display name <span className="text-zinc-600">(optional, shown on the graph)</span></span>
+        <input className={`${input} w-full`} value={label} placeholder={value} onChange={(e) => setLabel(e.target.value)} /></label>
+      <div className="flex justify-end gap-2 pt-1"><button type="button" className={btn} onClick={() => onDone(false)}>Cancel</button>
+        <button type="submit" className={primary} disabled={busy || !value.trim()}>Save</button></div>
+    </form>
   );
 }
 
@@ -144,7 +186,7 @@ function Overview({ nodes, onSelectType }: { nodes: Node[]; onSelectType: (t: st
         <div className="font-medium text-zinc-300">Tips</div>
         <p>Click a node to inspect it. In <b>Select</b> mode drag a box on empty canvas to select several (Shift-click adds); drag any selected node to move them all. <b>Delete</b> removes the selection.</p>
         <p>Zoom with the wheel, pan with the middle mouse button or Space+drag. Keys: V select, H pan, Ctrl+A all, Esc clear, 0 fit, +/- zoom.</p>
-        <p>Right-click a node to run a transform on it.</p>
+        <p>Right-click a node to run a transform on it, rename it or <b>break it out</b> into its own graph. Double-click a node to rename it.</p>
         <p>Ctrl+K searches entities, cases and commands.</p>
       </div>
     </div>

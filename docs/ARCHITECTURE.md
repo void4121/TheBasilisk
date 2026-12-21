@@ -1,6 +1,6 @@
 # Architecture (v0.2)
 ```
-browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQLite (data/osint.db)
+browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQLite (<data>/osint.db; <data> = ~/.local/share/osint-platform, ADR 0016)
                                                    |
                                       plugin loader (plugins/*/plugin.yaml)
                                                    |
@@ -9,7 +9,7 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
                           SSE /api/v1/jobs/{id}/stream  (live + replayed output)
 ```
 - **Core** owns: cases, entities, edges (with `source` provenance), scope checks, plugin loading, API.
-- **Plugins** own: tool integration logic and any private data (`data/plugins/<id>/`).
+- **Plugins** own: tool integration logic and any private data (`<data>/plugins/<id>/`).
 - **Transform contract:** `async def fn(inputs: list[InputEntity], options: dict)` yields `EntityOut`/`EdgeOut`
   (graph data) and optionally `LogLine` (streamed output, never graph data).
   The core dedupes (case, type, normalized value) and stamps `source="transform:<plugin>.<id>"`.
@@ -19,7 +19,7 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   once, when the job succeeds. Jobs left running by a crash/restart are marked failed at startup.
 - **External tools** (ADR 0002): plugins run programs only via `app.sdk.run_process(argv, allow={...})`
   (argv list, allowlist, no shell, own process group killed on cancel/timeout); output streams as `LogLine`s.
-  Raw tool output goes to `app.sdk.plugin_data_dir("<id>")` = `data/plugins/<id>/`.
+  Raw tool output goes to `app.sdk.plugin_data_dir("<id>")` = `<data>/plugins/<id>/`.
   `@transform(timeout=...)` overrides the default timeout for slow tools.
 - **Active vs passive:** `passive=False` transforms are refused when the target is outside the case scope
   (domain/host by name, ip by CIDR, netblock must lie entirely inside a scope CIDR); the UI also asks to confirm.
@@ -35,14 +35,14 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
 - **Auth** (ADR 0005): local accounts (scrypt), HttpOnly SameSite=Strict session cookie, middleware on every `/api/`
   route, first-run setup screen, login throttling, Origin check, `make reset-password`. Still binds to 127.0.0.1.
 - **Plugin settings & secrets** (ADR 0006): declared in `plugin.yaml` `settings:`; values in `plugin_settings`, secrets in
-  `data/secrets.json` (0600, never returned by the API, masked in job output); read with `get_setting` / `get_secret`.
+  `<data>/secrets.json` (0600, never returned by the API, masked in job output); read with `get_setting` / `get_secret`.
 - **Tool plugins**: `plugins/nmap` (ADR 0002) and `plugins/recon_ng` (ADR 0007, one recon-ng workspace per case,
   keys synced from the secrets store, marketplace in its tab). Both run tools only via `run_process`.
   `plugins/openvas` (ADR 0012) speaks GMP to the local gvmd over its socket (no program started).
 - **Public web APIs** (ADR 0013): plugins call `app.sdk.fetch` (timeouts, size cap, retries, per-host limit).
   `plugins/passive_intel` = ReconUI merged in (keyless subdomain/DNS/RDAP/RIPEstat/InternetDB sources, light probe);
   core **Assets** (Censys-style query + facets) and **Domains** pages are computed in the browser from the case graph.
-- **Case work** (ADR 0009): notes and evidence files on cases/entities (`data/evidence/`, always served as downloads),
+- **Case work** (ADR 0009): notes and evidence files on cases/entities (`<data>/evidence/`, always served as downloads),
   computed timeline, HTML/Markdown reports (HTML -> browser print for PDF).
 - **Frontend typing & UX** (ADR 0010): types generated from OpenAPI (`make api-types`), Ctrl+K command palette,
   saved graph views (`graph_views`), server-side shortest path, `GraphView.tsx` as the only cytoscape importer.

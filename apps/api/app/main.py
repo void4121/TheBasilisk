@@ -1,14 +1,15 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config
+from . import case_files, config
 from .db import init_db
 from .jobs import manager as job_manager
 from .plugins import load_plugins
-from .routes import auth as auth_routes, cases, jobs as job_routes, notes, plugins as plugin_routes, reports, tools as tool_routes, views
+from .routes import auth as auth_routes, cases, graphs as graph_routes, jobs as job_routes, notes, plugins as plugin_routes, reports, system, tools as tool_routes, views
 
 
 @asynccontextmanager
@@ -16,7 +17,10 @@ async def lifespan(app: FastAPI):
     init_db()
     load_plugins()
     job_manager.start()  # also marks jobs orphaned by a previous run as failed
+    writer = asyncio.create_task(case_files.run_forever())  # plain-text copies of the cases (ADR 0016)
     yield
+    writer.cancel()
+    await asyncio.to_thread(case_files.flush)  # don't lose the last few seconds of changes
     await job_manager.shutdown()
 
 
@@ -30,6 +34,8 @@ app.include_router(notes.router)
 app.include_router(reports.router)
 app.include_router(views.router)
 app.include_router(tool_routes.router)
+app.include_router(graph_routes.router)
+app.include_router(system.router)
 
 
 @app.get("/api/v1/health")

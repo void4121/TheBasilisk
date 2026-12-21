@@ -23,9 +23,12 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | change how jobs run / stream         | `apps/api/app/jobs.py` + `routes/jobs.py` (ADR 0001) |
 | change an API route/schema           | the route + `make api-types` (commit openapi.json + generated types) |
 | change the app shell / graph         | `apps/web/src/` (`components/GraphView.tsx` = only file that imports cytoscape) |
-| store plugin-private data/raw output | `data/plugins/<id>/` via `app.sdk.plugin_data_dir` (never in core tables) |
+| store plugin-private data/raw output | `<data>/plugins/<id>/` via `app.sdk.plugin_data_dir` (never in core tables) |
 | give a plugin options / API keys     | manifest `settings:` + `app.sdk.get_setting/get_secret` (ADR 0006) |
-| store case files (evidence)          | `data/evidence/case_<id>/` via `routes/notes.py` (ADR 0009) |
+| store case files (evidence)          | `<data>/evidence/case_<id>/` via `routes/notes.py` (ADR 0009) |
+| know where `<data>` is               | `config.DATA_DIR` = `~/.local/share/osint-platform` (outside the repo; `make where`, ADR 0016) |
+| keep the plain-text case copy fresh  | call `case_files.touch(case_id)` after changing a case (ADR 0016) |
+| show entities in one graph of a case | `app/graphs.py` (main graph shows ungrouped entities; ADR 0016) |
 | record a design decision             | `docs/adr/NNNN-title.md`                          |
 
 ## Golden rules
@@ -42,6 +45,7 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 
 ## Commands
 `make setup` | `make dev-api` + `make dev-web` | `make build && make run` | `make test` |
-`make migration m="..."` | `make reset-password u=NAME` | `make api-types` (after any API change)
+`make migration m="..."` | `make reset-password u=NAME` | `make api-types` (after any API change) |
+`make backup` / `make restore f=ZIP` / `make where` (data folder)
 
 ## Status and open seams: see docs/ROADMAP.md

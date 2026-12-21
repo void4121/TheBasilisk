@@ -54,6 +54,8 @@ interface Props {
   selected: number[];
   onSelect: (ids: number[]) => void;
   onContext?: (id: number, clientX: number, clientY: number) => void;
+  /** Double-click on a node (rename it). */
+  onEdit?: (id: number) => void;
   hiddenTypes?: string[];
   highlight?: { nodes: number[]; edges: number[] } | null;
   layout: LayoutName;
@@ -105,7 +107,7 @@ function curve(layout: LayoutName, style: EdgeStyle): { curve: Curve; dir: TaxiD
 }
 
 const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
-  { nodes, edges, selected, onSelect, onContext, hiddenTypes = [], highlight = null, layout, edgeStyle, edgeLabels, mode, onDeleteKey, onModeKey }, ref) {
+  { nodes, edges, selected, onSelect, onContext, onEdit, hiddenTypes = [], highlight = null, layout, edgeStyle, edgeLabels, mode, onDeleteKey, onModeKey }, ref) {
   const el = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
   const pins = useRef(new Map<string, { x: number; y: number }>());
@@ -115,6 +117,8 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
   select.current = onSelect;
   const context = useRef(onContext);
   context.current = onContext;
+  const edit = useRef(onEdit);
+  edit.current = onEdit;
   const keys = useRef({ onDeleteKey, onModeKey, mode });
   keys.current = { onDeleteKey, onModeKey, mode };
 
@@ -172,6 +176,7 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
       const p = (e.originalEvent as MouseEvent | undefined);
       if (p) context.current?.(Number(n.id()), p.clientX, p.clientY);
     });
+    c.on("dbltap", "node", (e) => edit.current?.(Number(e.target.id())));
     cy.current = c;
     applyThemeColors(c);
     const recolor = () => applyThemeColors(c);

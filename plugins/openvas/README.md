@@ -24,7 +24,7 @@ stops the gvmd task; a task that ends *Stopped*/*Interrupted* still imports its 
 (`general/tcp`). One vulnerability entity per NVT name, shared by every affected port/host; attributes: severity,
 threat (Critical ≥ 9, High ≥ 7, Medium ≥ 4, Low > 0), CVEs, OID, summary, impact, solution, QoD. Host names from the
 report become `host` entities (`resolves_to`). Filters: *Import findings of* (default Low and above) and *Minimum QoD*
-(default 70). The full report XML is kept in `data/plugins/openvas/reports/case_<id>/<report id>.xml`.
+(default 70). The full report XML is kept in `<data>/plugins/openvas/reports/case_<id>/<report id>.xml`.
 
 ## Tests
 `apps/api/tests/test_openvas.py` runs everything against a fake gvmd (`tests/fixtures/fake_gvmd.py`). Real gvmd: verify on Kali.

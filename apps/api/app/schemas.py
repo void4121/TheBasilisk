@@ -18,6 +18,13 @@ class CaseOut(CaseIn):
 class EntityIn(BaseModel):
     type: str = Field(min_length=1, max_length=40)
     value: str = Field(min_length=1, max_length=1000)
+    graph_id: int | None = None  # graph to show it in; None = the case's main graph
+
+
+class EntityPatch(BaseModel):
+    """Rename an entity. Omitted fields keep their value; an empty label means "show the value"."""
+    value: str | None = Field(default=None, min_length=1, max_length=1000)
+    label: str | None = Field(default=None, max_length=1000)
 
 
 class EntityIdsIn(BaseModel):
@@ -28,6 +35,7 @@ class RunIn(BaseModel):
     transform: str  # "<plugin_id>.<transform_id>"
     entity_ids: list[int]
     options: dict = {}
+    graph_id: int | None = None  # results are shown in this graph of the case; None = the main graph
 
 
 class JobOut(BaseModel):
@@ -84,3 +92,34 @@ class ViewIn(BaseModel):
 
 class ViewOut(ViewIn):
     id: int
+
+
+class CaseGraphOut(BaseModel):
+    id: int
+    name: str
+    main: bool
+    entity_ids: list[int]  # entities shown in this graph
+
+
+class CaseGraphIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class BreakOutIn(BaseModel):
+    """Make a new graph from these entities and everything that hangs off them in the source graph."""
+    entity_ids: list[int] = Field(min_length=1, max_length=10000)
+    name: str = Field(min_length=1, max_length=100)
+    move: bool = True  # also take the branch out of the source graph (the start entities stay in both)
+
+
+class BreakOutOut(BaseModel):
+    graph: CaseGraphOut
+    moved: int  # entities taken out of the source graph
+
+
+class DataInfoOut(BaseModel):
+    data_dir: str
+    cases_dir: str
+    evidence_dir: str
+    custom: bool  # set with OSINT_DATA_DIR
+    usage: list[dict]  # [{"name", "bytes"}], biggest first

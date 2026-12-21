@@ -24,6 +24,100 @@
     "title": "ActionIn",
     "type": "object"
    },
+   "BreakOutIn": {
+    "description": "Make a new graph from these entities and everything that hangs off them in the source graph.",
+    "properties": {
+     "entity_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 10000,
+      "minItems": 1,
+      "title": "Entity Ids",
+      "type": "array"
+     },
+     "move": {
+      "default": true,
+      "title": "Move",
+      "type": "boolean"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "entity_ids",
+     "name"
+    ],
+    "title": "BreakOutIn",
+    "type": "object"
+   },
+   "BreakOutOut": {
+    "properties": {
+     "graph": {
+      "$ref": "#/components/schemas/CaseGraphOut"
+     },
+     "moved": {
+      "title": "Moved",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "graph",
+     "moved"
+    ],
+    "title": "BreakOutOut",
+    "type": "object"
+   },
+   "CaseGraphIn": {
+    "properties": {
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "CaseGraphIn",
+    "type": "object"
+   },
+   "CaseGraphOut": {
+    "properties": {
+     "entity_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Entity Ids",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "main": {
+      "title": "Main",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "main",
+     "entity_ids"
+    ],
+    "title": "CaseGraphOut",
+    "type": "object"
+   },
    "CaseIn": {
     "properties": {
      "description": {
@@ -97,6 +191,43 @@
     "title": "Credentials",
     "type": "object"
    },
+   "DataInfoOut": {
+    "properties": {
+     "cases_dir": {
+      "title": "Cases Dir",
+      "type": "string"
+     },
+     "custom": {
+      "title": "Custom",
+      "type": "boolean"
+     },
+     "data_dir": {
+      "title": "Data Dir",
+      "type": "string"
+     },
+     "evidence_dir": {
+      "title": "Evidence Dir",
+      "type": "string"
+     },
+     "usage": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Usage",
+      "type": "array"
+     }
+    },
+    "required": [
+     "data_dir",
+     "cases_dir",
+     "evidence_dir",
+     "custom",
+     "usage"
+    ],
+    "title": "DataInfoOut",
+    "type": "object"
+   },
    "EdgeOut": {
     "properties": {
      "id": {
@@ -145,6 +276,17 @@
    },
    "EntityIn": {
     "properties": {
+     "graph_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Graph Id"
+     },
      "type": {
       "maxLength": 40,
       "minLength": 1,
@@ -163,6 +305,38 @@
      "value"
     ],
     "title": "EntityIn",
+    "type": "object"
+   },
+   "EntityPatch": {
+    "description": "Rename an entity. Omitted fields keep their value; an empty label means \"show the value\".",
+    "properties": {
+     "label": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "title": "EntityPatch",
     "type": "object"
    },
    "GraphOut": {
@@ -430,6 +604,17 @@
       },
       "title": "Entity Ids",
       "type": "array"
+     },
+     "graph_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Graph Id"
      },
      "options": {
       "additionalProperties": true,
@@ -1058,6 +1243,66 @@
     "tags": [
      "cases"
     ]
+   },
+   "patch": {
+    "description": "Rename an entity: change its value and/or its display label. 409 if the new value already exists as an\nentity of the same type in this case.",
+    "operationId": "edit_entity_api_v1_cases__case_id__entities__entity_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "entity_id",
+      "required": true,
+      "schema": {
+       "title": "Entity Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EntityPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NodeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Edit Entity",
+    "tags": [
+     "cases"
+    ]
    }
   },
   "/api/v1/cases/{case_id}/evidence": {
@@ -1330,6 +1575,335 @@
     "summary": "Get Graph",
     "tags": [
      "cases"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/graphs": {
+   "get": {
+    "description": "Every graph of the case, main first, with the ids of the entities each one shows.",
+    "operationId": "list_graphs_api_v1_cases__case_id__graphs_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CaseGraphOut"
+         },
+         "title": "Response List Graphs Api V1 Cases  Case Id  Graphs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Graphs",
+    "tags": [
+     "graphs"
+    ]
+   },
+   "post": {
+    "description": "An empty graph: add entities to it from the palette or by running transforms in it.",
+    "operationId": "create_graph_api_v1_cases__case_id__graphs_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaseGraphIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseGraphOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Graph",
+    "tags": [
+     "graphs"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/graphs/{graph_id}": {
+   "delete": {
+    "description": "Delete a graph, not its entities: those in no other graph go back to the main graph.",
+    "operationId": "delete_graph_api_v1_cases__case_id__graphs__graph_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "graph_id",
+      "required": true,
+      "schema": {
+       "title": "Graph Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Graph",
+    "tags": [
+     "graphs"
+    ]
+   },
+   "patch": {
+    "operationId": "rename_graph_api_v1_cases__case_id__graphs__graph_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "graph_id",
+      "required": true,
+      "schema": {
+       "title": "Graph Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaseGraphIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CaseGraphOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename Graph",
+    "tags": [
+     "graphs"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/graphs/{graph_id}/breakout": {
+   "post": {
+    "description": "New graph with the given entities and everything reachable from them (following link direction).\nWith move=true the part that hangs only off them leaves the source graph; shared nodes stay in both.",
+    "operationId": "break_out_api_v1_cases__case_id__graphs__graph_id__breakout_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "graph_id",
+      "required": true,
+      "schema": {
+       "title": "Graph Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BreakOutIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BreakOutOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Break Out",
+    "tags": [
+     "graphs"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/graphs/{graph_id}/remove": {
+   "post": {
+    "description": "Stop showing entities in this graph (they stay in the case). Not for the main graph: there an entity\nin no other graph would still be shown, so use delete instead.",
+    "operationId": "remove_from_graph_api_v1_cases__case_id__graphs__graph_id__remove_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "graph_id",
+      "required": true,
+      "schema": {
+       "title": "Graph Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EntityIdsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove From Graph",
+    "tags": [
+     "graphs"
     ]
    }
   },
@@ -2356,6 +2930,68 @@
     "summary": "Put Settings",
     "tags": [
      "plugins"
+    ]
+   }
+  },
+  "/api/v1/system/backup": {
+   "get": {
+    "description": "Zip of the data folder: cases, account, plugin settings, recon-ng modules, evidence, case files.\nAPI keys and passwords (secrets.json) are NOT included (never returned over the API, rule 5);\n`make backup` on the machine itself makes a complete one.",
+    "operationId": "backup_api_v1_system_backup_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Backup",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/v1/system/case-files": {
+   "post": {
+    "description": "Rewrite the plain-text copy of every case now (it is also kept up to date automatically).",
+    "operationId": "write_case_files_api_v1_system_case_files_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Write Case Files",
+    "tags": [
+     "system"
+    ]
+   }
+  },
+  "/api/v1/system/data": {
+   "get": {
+    "description": "Where this installation keeps its data, and how big each part is.",
+    "operationId": "data_info_api_v1_system_data_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DataInfoOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Data Info",
+    "tags": [
+     "system"
     ]
    }
   },

@@ -16,13 +16,14 @@
 - UI redesign (ADR 0011), OpenVAS plugin (ADR 0012), `app.sdk.fetch` + ReconUI merged as `passive_intel`, Assets and Domains pages (ADR 0013).
 - Graph Select/Pan modes, own wheel zoom, keyboard shortcuts, bulk delete (ADR 0014).
 - Profile → Tools & installs (manifest `tools:`, pkexec/pipx installs) and Appearance themes (ADR 0015).
+- Data folder outside the repo + backups + plain-text case files, several graphs per case (break out), entity rename (ADR 0016).
 
 ## Next (suggestions, not agreed yet)
 1. Verify recon-ng against the real tool on Kali; fix any CLI/schema differences in `plugins/recon_ng/backend/`.
 2. More Kali tool plugins (e.g. theHarvester, whois, dnsrecon, subfinder, amass, whatweb, httpx, gowitness screenshots) - copy `plugins/nmap`.
    ReconUI's extension list: GitHub/GitLab secret search, HIBP domain check, exiftool on documents, cloud bucket checks, BGP peers (bgp.he.net), APNIC/LACNIC/AFRINIC search, DNS history.
 3. Event bus / hooks (plugins react to "entity added", "job finished").
-4. Case delete/archive, import/export of a case (zip of DB rows + evidence).
+4. Case delete/archive, import/export of a single case (zip of DB rows + evidence). Merge entities on rename clash.
 5. Response models for the remaining routes (plugins, notes, timeline) so more of the UI is typed from OpenAPI.
 
 ## Seams left open on purpose

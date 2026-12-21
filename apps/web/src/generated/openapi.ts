@@ -185,7 +185,12 @@ export interface paths {
         delete: operations["delete_entity_api_v1_cases__case_id__entities__entity_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit Entity
+         * @description Rename an entity: change its value and/or its display label. 409 if the new value already exists as an
+         *     entity of the same type in this case.
+         */
+        patch: operations["edit_entity_api_v1_cases__case_id__entities__entity_id__patch"];
         trace?: never;
     };
     "/api/v1/cases/{case_id}/evidence": {
@@ -257,6 +262,93 @@ export interface paths {
         get: operations["get_graph_api_v1_cases__case_id__graph_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/graphs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Graphs
+         * @description Every graph of the case, main first, with the ids of the entities each one shows.
+         */
+        get: operations["list_graphs_api_v1_cases__case_id__graphs_get"];
+        put?: never;
+        /**
+         * Create Graph
+         * @description An empty graph: add entities to it from the palette or by running transforms in it.
+         */
+        post: operations["create_graph_api_v1_cases__case_id__graphs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/graphs/{graph_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Graph
+         * @description Delete a graph, not its entities: those in no other graph go back to the main graph.
+         */
+        delete: operations["delete_graph_api_v1_cases__case_id__graphs__graph_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename Graph */
+        patch: operations["rename_graph_api_v1_cases__case_id__graphs__graph_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/graphs/{graph_id}/breakout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Break Out
+         * @description New graph with the given entities and everything reachable from them (following link direction).
+         *     With move=true the part that hangs only off them leaves the source graph; shared nodes stay in both.
+         */
+        post: operations["break_out_api_v1_cases__case_id__graphs__graph_id__breakout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/graphs/{graph_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove From Graph
+         * @description Stop showing entities in this graph (they stay in the case). Not for the main graph: there an entity
+         *     in no other graph would still be shown, so use delete instead.
+         */
+        post: operations["remove_from_graph_api_v1_cases__case_id__graphs__graph_id__remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -582,6 +674,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backup
+         * @description Zip of the data folder: cases, account, plugin settings, recon-ng modules, evidence, case files.
+         *     API keys and passwords (secrets.json) are NOT included (never returned over the API, rule 5);
+         *     `make backup` on the machine itself makes a complete one.
+         */
+        get: operations["backup_api_v1_system_backup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/case-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Case Files
+         * @description Rewrite the plain-text copy of every case now (it is also kept up to date automatically).
+         */
+        post: operations["write_case_files_api_v1_system_case_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data Info
+         * @description Where this installation keeps its data, and how big each part is.
+         */
+        get: operations["data_info_api_v1_system_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tools": {
         parameters: {
             query?: never;
@@ -672,6 +826,43 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * BreakOutIn
+         * @description Make a new graph from these entities and everything that hangs off them in the source graph.
+         */
+        BreakOutIn: {
+            /** Entity Ids */
+            entity_ids: number[];
+            /**
+             * Move
+             * @default true
+             */
+            move: boolean;
+            /** Name */
+            name: string;
+        };
+        /** BreakOutOut */
+        BreakOutOut: {
+            graph: components["schemas"]["CaseGraphOut"];
+            /** Moved */
+            moved: number;
+        };
+        /** CaseGraphIn */
+        CaseGraphIn: {
+            /** Name */
+            name: string;
+        };
+        /** CaseGraphOut */
+        CaseGraphOut: {
+            /** Entity Ids */
+            entity_ids: number[];
+            /** Id */
+            id: number;
+            /** Main */
+            main: boolean;
+            /** Name */
+            name: string;
+        };
         /** CaseIn */
         CaseIn: {
             /**
@@ -711,6 +902,21 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** DataInfoOut */
+        DataInfoOut: {
+            /** Cases Dir */
+            cases_dir: string;
+            /** Custom */
+            custom: boolean;
+            /** Data Dir */
+            data_dir: string;
+            /** Evidence Dir */
+            evidence_dir: string;
+            /** Usage */
+            usage: {
+                [key: string]: unknown;
+            }[];
+        };
         /** EdgeOut */
         EdgeOut: {
             /** Id */
@@ -729,10 +935,22 @@ export interface components {
         };
         /** EntityIn */
         EntityIn: {
+            /** Graph Id */
+            graph_id?: number | null;
             /** Type */
             type: string;
             /** Value */
             value: string;
+        };
+        /**
+         * EntityPatch
+         * @description Rename an entity. Omitted fields keep their value; an empty label means "show the value".
+         */
+        EntityPatch: {
+            /** Label */
+            label?: string | null;
+            /** Value */
+            value?: string | null;
         };
         /** GraphOut */
         GraphOut: {
@@ -831,6 +1049,8 @@ export interface components {
         RunIn: {
             /** Entity Ids */
             entity_ids: number[];
+            /** Graph Id */
+            graph_id?: number | null;
             /**
              * Options
              * @default {}
@@ -1251,6 +1471,42 @@ export interface operations {
             };
         };
     };
+    edit_entity_api_v1_cases__case_id__entities__entity_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                entity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_evidence_api_v1_cases__case_id__evidence_get: {
         parameters: {
             query?: {
@@ -1401,6 +1657,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GraphOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_graphs_api_v1_cases__case_id__graphs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseGraphOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_graph_api_v1_cases__case_id__graphs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseGraphIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseGraphOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_graph_api_v1_cases__case_id__graphs__graph_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                graph_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_graph_api_v1_cases__case_id__graphs__graph_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                graph_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseGraphIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseGraphOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    break_out_api_v1_cases__case_id__graphs__graph_id__breakout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                graph_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakOutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakOutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_from_graph_api_v1_cases__case_id__graphs__graph_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                graph_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityIdsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -2085,6 +2547,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backup_api_v1_system_backup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    write_case_files_api_v1_system_case_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    data_info_api_v1_system_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataInfoOut"];
                 };
             };
         };

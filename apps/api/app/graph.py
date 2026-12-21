@@ -76,18 +76,25 @@ def in_scope(scope_text: str, type_: str, value: str) -> bool:
     return False
 
 
-def apply_results(db: Session, case_id: int, results: list, source: str) -> dict:
-    """Upsert transform output (EntityOut/EdgeOut; anything else is ignored). Caller commits."""
+def apply_results(db: Session, case_id: int, results: list, source: str, graph_id: int | None = None) -> dict:
+    """Upsert transform output (EntityOut/EdgeOut; anything else is ignored) and show every entity it touches
+    in graph `graph_id` (the graph the job was started from; None = the main graph). Caller commits."""
+    from .graphs import add_members, resolve  # graphs imports models only; local import keeps this module light
     made_e = made_edges = 0
+    touched: set[int] = set()
     for r in results:
         if isinstance(r, EntityOut):
-            upsert_entity(db, case_id, r.type, r.value, r.label, r.attrs, source)
+            touched.add(upsert_entity(db, case_id, r.type, r.value, r.label, r.attrs, source).id)
             made_e += 1
         elif isinstance(r, EdgeOut):
             a = upsert_entity(db, case_id, r.source_type, r.source_value, source=source)
             b = upsert_entity(db, case_id, r.target_type, r.target_value, source=source)
             upsert_edge(db, case_id, a.id, b.id, r.type, source)
+            touched |= {a.id, b.id}
             made_edges += 1
+    g = resolve(db, case_id, graph_id) or resolve(db, case_id, None)  # graph deleted while the job ran: main
+    if touched and g is not None:
+        add_members(db, g.id, touched)
     return {"entities_emitted": made_e, "edges_emitted": made_edges}
 
 

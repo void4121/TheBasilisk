@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import graph, jobs
+from .. import case_files, graph, graphs, jobs
 from ..db import get_session
 from ..models import Case, Edge, Entity, Job
 from ..plugins import find_transform
-from ..schemas import CaseIn, CaseOut, EntityIdsIn, EntityIn, GraphOut, NodeOut, PathOut, RunIn
+from ..schemas import CaseIn, CaseOut, EntityIdsIn, EntityIn, EntityPatch, GraphOut, NodeOut, PathOut, RunIn
 from ..sdk import InputEntity
 
 router = APIRouter(prefix="/api/v1/cases", tags=["cases"])
@@ -32,7 +32,10 @@ def list_cases(db: Session = Depends(get_session)):
 def create_case(body: CaseIn, db: Session = Depends(get_session)):
     case = Case(**body.model_dump())
     db.add(case)
+    db.flush()
+    graphs.main_graph(db, case.id)
     db.commit()
+    case_files.touch(case.id)
     return case
 
 
@@ -42,6 +45,7 @@ def update_case(case_id: int, body: CaseIn, db: Session = Depends(get_session)):
     for k, v in body.model_dump().items():
         setattr(case, k, v)
     db.commit()
+    case_files.touch(case_id)
     return case
 
 
@@ -57,8 +61,38 @@ def get_graph(case_id: int, db: Session = Depends(get_session)):
 @router.post("/{case_id}/entities", response_model=NodeOut)
 def add_entity(case_id: int, body: EntityIn, db: Session = Depends(get_session)):
     _case(db, case_id)
+    g = graphs.resolve(db, case_id, body.graph_id)
+    if g is None:
+        raise HTTPException(404, "graph not found in this case")
     ent = graph.upsert_entity(db, case_id, body.type, body.value)
+    graphs.add_members(db, g.id, {ent.id})
     db.commit()
+    case_files.touch(case_id)
+    return _ent(ent)
+
+
+@router.patch("/{case_id}/entities/{entity_id}", response_model=NodeOut)
+def edit_entity(case_id: int, entity_id: int, body: EntityPatch, db: Session = Depends(get_session)):
+    """Rename an entity: change its value and/or its display label. 409 if the new value already exists as an
+    entity of the same type in this case."""
+    ent = db.get(Entity, entity_id)
+    if not ent or ent.case_id != case_id:
+        raise HTTPException(404, "entity not found")
+    if body.value is not None:
+        value = graph.normalize(ent.type, body.value)
+        if not value:
+            raise HTTPException(400, "value must not be empty")
+        if value != ent.value:
+            clash = db.scalar(select(Entity.id).where(Entity.case_id == case_id, Entity.type == ent.type, Entity.value == value))
+            if clash:
+                raise HTTPException(409, f"this case already has a {ent.type} {value!r}")
+            if ent.label in ("", ent.value) and body.label is None:
+                ent.label = value  # the label just mirrored the value: keep mirroring it
+            ent.value = value
+    if body.label is not None:
+        ent.label = body.label.strip() or ent.value
+    db.commit()
+    case_files.touch(case_id)
     return _ent(ent)
 
 
@@ -70,6 +104,7 @@ def delete_entity(case_id: int, entity_id: int, db: Session = Depends(get_sessio
     db.query(Edge).filter((Edge.source_id == entity_id) | (Edge.target_id == entity_id)).delete()
     db.delete(ent)
     db.commit()
+    case_files.touch(case_id)
     return {"deleted": entity_id}
 
 
@@ -85,6 +120,7 @@ def delete_entities(case_id: int, body: EntityIdsIn, db: Session = Depends(get_s
         for e in ents:
             db.delete(e)
         db.commit()
+        case_files.touch(case_id)
     return {"deleted": ids}
 
 
@@ -110,6 +146,10 @@ def start_transform_job(db: Session, case_id: int, body: RunIn) -> Job:
     if not found:
         raise HTTPException(404, "unknown transform")
     meta, fn = found
+    target_graph = graphs.resolve(db, case_id, body.graph_id)
+    if target_graph is None:
+        raise HTTPException(404, "graph not found in this case")
+    db.commit()  # resolve() may have created the main graph
     ents = [e for e in (db.get(Entity, i) for i in body.entity_ids) if e and e.case_id == case_id]
     ents = [e for e in ents if e.type in meta.input_types]
     if not ents:
@@ -120,7 +160,8 @@ def start_transform_job(db: Session, case_id: int, body: RunIn) -> Job:
             raise HTTPException(403, f"out of scope for active transform: {', '.join(bad)}")
     inputs = [InputEntity(e.type, e.value, e.attrs) for e in ents]
     return jobs.manager.submit_transform(case_id, body.transform, fn, inputs, [e.id for e in ents], body.options,
-                                        meta.timeout)
+                                        meta.timeout,
+                                        target_graph.id)
 
 
 @router.post("/{case_id}/transforms/run")

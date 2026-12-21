@@ -104,3 +104,18 @@ nmap builder scan, login setup. Next ideas: docs/ROADMAP.md "Next".
   ONLY TESTED WITH MOCKED SOURCES: run a footprint of a domain you own on Kali to check the live APIs.
 Kali checks to do: OpenVAS tab connects + a scan of a lab host; passive footprint of a real domain; graph layouts on a
 big case; everything from the session 3 list.
+
+## Session 5 update (Claude Code, 2026-12-21) - branch `phase2-jobs-and-tools`, ADR 0016
+94 backend tests pass; strict TS build passes; clicked through in headless Firefox (Marionette): right-click menu
+scrolls/fits, break out, double-click rename, Data page.
+- **Data folder moved out of the repo** to `~/.local/share/osint-platform` (`OSINT_DATA_DIR` still wins). First
+  start copies an old `<repo>/data` there (old folder kept, `MOVED.txt` added). Fixes "every update = new account,
+  re-enter OpenVAS password, re-install recon-ng modules". `make where | backup | restore f=...`.
+  Profile → **Data folder & backup** (paths, sizes, backup download WITHOUT secrets; `make backup` includes them).
+- **Plain-text cases**: `<data>/cases/<id>-<name>/case.txt|entities.csv|links.csv|report.md`, rewritten ~3 s after
+  each change (`case_files.touch`).
+- **Several graphs per case**: tabs above the canvas; right-click → Break out (moves the branch that hangs only off
+  the node; shared nodes stay); jobs/adds land in the open graph; main graph shows anything in no graph.
+- **Rename entities**: double-click a node / menu "Rename…" / inspector pencil (value + display name).
+Kali checks: after extracting the new code, `make run` once and confirm the old account/keys/cases are there
+(they are copied from the old `data/` folder if it is still in the project folder).

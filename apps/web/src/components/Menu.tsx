@@ -13,7 +13,7 @@ export function useOutside(onClose: () => void) {
   return ref;
 }
 
-export const menuBox = "z-40 min-w-56 overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 py-1 text-sm shadow-2xl";
+export const menuBox = "z-40 min-w-56 rounded-lg border border-zinc-700 bg-zinc-900 py-1 text-sm shadow-2xl";
 
 export function MenuItem({ icon, children, onClick, hint, tone = "" }: { icon?: string; children: ReactNode; onClick: () => void; hint?: string; tone?: string }) {
   return (

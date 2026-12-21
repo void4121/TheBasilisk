@@ -38,6 +38,26 @@ class Entity(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class CaseGraph(Base):
+    """One graph (tab) of a case (ADR 0016). Entities belong to the case; a graph shows a subset of them.
+
+    The first graph of a case is its main graph: it also shows every entity that is in no graph at all, so an
+    entity can never get lost. Others are made by "break out" or by hand.
+    """
+    __tablename__ = "case_graphs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class GraphMember(Base):
+    """Entity shown in a graph. Edges are shown when both ends are."""
+    __tablename__ = "graph_members"
+    graph_id: Mapped[int] = mapped_column(ForeignKey("case_graphs.id", ondelete="CASCADE"), primary_key=True)
+    entity_id: Mapped[int] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
 class Edge(Base):
     __tablename__ = "edges"
     __table_args__ = (UniqueConstraint("case_id", "source_id", "target_id", "type"),)

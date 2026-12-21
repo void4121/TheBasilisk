@@ -14,7 +14,7 @@ interface Props {
   onEditCase: () => void;
   running: number;
   onShowJobs: () => void;
-  onOpen: (view: "plugins" | "tools" | "appearance" | "account") => void;
+  onOpen: (view: "plugins" | "tools" | "appearance" | "account" | "data") => void;
 }
 
 export default function TopBar({ cases, current, onSwitch, onNewCase, onEditCase, running, onShowJobs, onOpen }: Props) {
@@ -82,7 +82,7 @@ function ProfileMenu({ onOpen }: { onOpen: Props["onOpen"] }) {
   const ref = useOutside(() => setOpen(false));
   useEffect(() => { api.authStatus().then((s) => setUser(s.user?.username ?? null)).catch(() => undefined); }, []);
   const logout = async () => { await api.logout().catch(() => undefined); window.location.reload(); };
-  const go = (v: "plugins" | "tools" | "appearance" | "account") => () => { setOpen(false); onOpen(v); };
+  const go = (v: "plugins" | "tools" | "appearance" | "account" | "data") => () => { setOpen(false); onOpen(v); };
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(!open)} className={`${iconBtn} rounded-full`} title={user ? `Signed in as ${user}` : "Profile"} aria-label="Profile">
@@ -100,6 +100,7 @@ function ProfileMenu({ onOpen }: { onOpen: Props["onOpen"] }) {
             <MenuItem icon="wrench" onClick={go("tools")}>Tools & installs</MenuItem>
             <MenuItem icon="palette" onClick={go("appearance")}>Appearance</MenuItem>
             <MenuItem icon="key" onClick={go("account")}>Account & password</MenuItem>
+            <MenuItem icon="save" onClick={go("data")}>Data folder & backup</MenuItem>
           </div>
           <MenuSep />
           <MenuItem icon="logout" onClick={logout} tone="text-red-300">Log out</MenuItem>

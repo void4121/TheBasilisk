@@ -20,7 +20,10 @@ Forgot your password: `make reset-password u=admin`.
 - **Assets** page (Censys-style host search: `port:443 -shared:true has:vuln`, facets, CSV) and **Domains** page (mail security, dangling CNAMEs).
 - Notes and evidence files per case/entity, printable HTML / Markdown reports.
 - Maltego-style graph: entity palette (drag onto the canvas), hierarchical tree layout with orthogonal links, right-click transforms, resizable panels.
-- Local login. Data lives in `data/` (DB, `secrets.json`, `evidence/`, plugin files): back that folder up.
+- Several graphs per case (right-click a node → **Break out**), rename entities (double-click a node).
+- Local login. Data lives OUTSIDE the code in `~/.local/share/osint-platform/` (DB, `secrets.json`, `evidence/`,
+  plugin files incl. recon-ng modules, and `cases/` = every case as plain text): updating the code keeps it.
+  `make where` shows it, `make backup` / `make restore f=...` back it up (ADR 0016).
 
 Only use against targets you own or are authorised to assess. The app listens on 127.0.0.1 only;
 to reach it from elsewhere put it behind HTTPS and set `OSINT_COOKIE_SECURE=1` (see docs/adr/0005).

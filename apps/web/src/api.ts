@@ -9,6 +9,8 @@ export type Edge = S["EdgeOut"];
 export type GraphViewSaved = S["ViewOut"];
 export type GraphViewIn = S["ViewIn"];
 export type PathResult = S["PathOut"];
+export type CaseGraph = S["CaseGraphOut"];
+export type DataInfo = Omit<S["DataInfoOut"], "usage"> & { usage: { name: string; bytes: number }[] };
 export interface TransformInfo { id: string; name: string; description: string; input_types: string[]; output_types: string[]; passive: boolean; timeout: number; needs_options: boolean }
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export type Job = Omit<S["JobOut"], "status" | "result" | "params"> & {
@@ -58,7 +60,19 @@ export const api = {
   createCase: (c: Omit<Case, "id">) => req<Case>("/cases", post(c)),
   updateCase: (id: number, c: Omit<Case, "id">) => req<Case>(`/cases/${id}`, { method: "PUT", body: JSON.stringify(c) }),
   graph: (id: number) => req<{ nodes: Node[]; edges: Edge[] }>(`/cases/${id}/graph`),
-  addEntity: (id: number, type: string, value: string) => req<Node>(`/cases/${id}/entities`, post({ type, value })),
+  addEntity: (id: number, type: string, value: string, graph_id: number | null = null) => req<Node>(`/cases/${id}/entities`, post({ type, value, graph_id })),
+  editEntity: (id: number, eid: number, patch: { value?: string; label?: string }) =>
+    req<Node>(`/cases/${id}/entities/${eid}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  graphs: (id: number) => req<CaseGraph[]>(`/cases/${id}/graphs`),
+  createGraph: (id: number, name: string) => req<CaseGraph>(`/cases/${id}/graphs`, post({ name })),
+  renameGraph: (id: number, gid: number, name: string) => req<CaseGraph>(`/cases/${id}/graphs/${gid}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  deleteGraph: (id: number, gid: number) => req<{ deleted: number }>(`/cases/${id}/graphs/${gid}`, { method: "DELETE" }),
+  breakOut: (id: number, gid: number, entity_ids: number[], name: string, move: boolean) =>
+    req<S["BreakOutOut"]>(`/cases/${id}/graphs/${gid}/breakout`, post({ entity_ids, name, move })),
+  removeFromGraph: (id: number, gid: number, ids: number[]) => req<{ removed: number[] }>(`/cases/${id}/graphs/${gid}/remove`, post({ ids })),
+  dataInfo: () => req<DataInfo>("/system/data"),
+  writeCaseFiles: () => req<{ written: number; folder: string }>("/system/case-files", { method: "POST" }),
+  backupUrl: "/api/v1/system/backup",
   deleteEntity: (id: number, eid: number) => req(`/cases/${id}/entities/${eid}`, { method: "DELETE" }),
   deleteEntities: (id: number, ids: number[]) => req<{ deleted: number[] }>(`/cases/${id}/entities/delete`, post({ ids })),
   notes: (id: number, entityId?: number) => req<Note[]>(`/cases/${id}/notes${entityId ? `?entity_id=${entityId}` : ""}`),
@@ -83,8 +97,8 @@ export const api = {
     req<PluginSetting[]>(`/plugins/${id}/settings`, { method: "PUT", body: JSON.stringify({ values }) }),
   run: (id: number, transform: string, entity_ids: number[]) =>
     req<{ entities_emitted: number; edges_emitted: number }>(`/cases/${id}/transforms/run`, post({ transform, entity_ids })),
-  startJob: (id: number, transform: string, entity_ids: number[], options: Record<string, unknown> = {}) =>
-    req<Job>(`/cases/${id}/jobs`, post({ transform, entity_ids, options })),
+  startJob: (id: number, transform: string, entity_ids: number[], options: Record<string, unknown> = {}, graph_id: number | null = null) =>
+    req<Job>(`/cases/${id}/jobs`, post({ transform, entity_ids, options, graph_id })),
   jobs: (id: number) => req<Job[]>(`/cases/${id}/jobs`),
   cancelJob: (jobId: number) => req<Job>(`/jobs/${jobId}/cancel`, { method: "POST" }),
 };

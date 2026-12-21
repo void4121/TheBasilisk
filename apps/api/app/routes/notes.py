@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import config
+from .. import case_files, config
 from ..db import get_session
 from ..models import Entity, Evidence, Note, as_utc, now
 from .cases import _case
@@ -58,6 +58,7 @@ def add_note(case_id: int, body: NoteIn, db: Session = Depends(get_session)):
     n = Note(case_id=case_id, entity_id=body.entity_id, body=body.body)
     db.add(n)
     db.commit()
+    case_files.touch(case_id)
     return note_out(n)
 
 
@@ -68,6 +69,7 @@ def edit_note(case_id: int, note_id: int, body: NoteIn, db: Session = Depends(ge
         raise HTTPException(404, "note not found")
     n.body, n.updated_at = body.body, now()
     db.commit()
+    case_files.touch(case_id)
     return note_out(n)
 
 
@@ -78,6 +80,7 @@ def delete_note(case_id: int, note_id: int, db: Session = Depends(get_session)):
         raise HTTPException(404, "note not found")
     db.delete(n)
     db.commit()
+    case_files.touch(case_id)
     return {"deleted": note_id}
 
 
@@ -134,6 +137,7 @@ async def upload_evidence(case_id: int, request: Request, filename: str = Query(
     ev = Evidence(case_id=case_id, entity_id=entity_id, filename=name, description=description, size=size, sha256=sha)
     db.add(ev)
     db.commit()
+    case_files.touch(case_id)
     return evidence_out(ev)
 
 
@@ -155,6 +159,7 @@ def delete_evidence(case_id: int, evidence_id: int, db: Session = Depends(get_se
     sha = ev.sha256
     db.delete(ev)
     db.commit()
+    case_files.touch(case_id)
     if not db.scalar(select(Evidence).where(Evidence.case_id == case_id, Evidence.sha256 == sha)):
         (_evidence_dir(case_id) / sha).unlink(missing_ok=True)
     return {"deleted": evidence_id}

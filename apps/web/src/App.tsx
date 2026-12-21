@@ -1,7 +1,7 @@
 // App shell: top bar, grouped sidebar, and the current page (graph workspace, case pages, plugin tabs,
 // or the profile pages Plugins / Account that are reached from the profile menu).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, Case, Edge, Job, Node, PluginInfo, streamJob } from "./api";
+import { api, Case, CaseGraph, Edge, Job, Node, PluginInfo, streamJob } from "./api";
 import AssetsPage, { AssetActions } from "./components/assets/AssetsPage";
 import DomainsPage from "./components/assets/DomainsPage";
 import AppearancePage from "./components/AppearancePage";
@@ -12,6 +12,7 @@ import CommandPalette, { Command } from "./components/CommandPalette";
 import GraphPage from "./components/GraphPage";
 import { GraphHandle } from "./components/GraphView";
 import AccountPage from "./components/AccountPage";
+import DataPage from "./components/DataPage";
 import PluginsPage from "./components/PluginsPage";
 import Sidebar, { NavGroup } from "./components/Sidebar";
 import { useStored } from "./components/Splitter";
@@ -19,7 +20,7 @@ import TopBar from "./components/TopBar";
 import PluginTab from "./plugin-ui/PluginTab";
 import { Icon } from "./icons";
 
-type View = "graph" | "assets" | "domains" | "notes" | "evidence" | "report" | "plugins" | "tools" | "appearance" | "account" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+type View = "graph" | "assets" | "domains" | "notes" | "evidence" | "report" | "plugins" | "tools" | "appearance" | "account" | "data" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
 const CASE_VIEWS = ["graph", "assets", "domains", "notes", "evidence", "report"];
 const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "route" };
 
@@ -31,6 +32,8 @@ export default function App() {
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [graph, setGraph] = useState<{ nodes: Node[]; edges: Edge[] }>({ nodes: [], edges: [] });
   const [selected, setSelected] = useState<number[]>([]);
+  const [graphs, setGraphs] = useState<CaseGraph[]>([]);
+  const [graphByCase, setGraphByCase] = useStored<Record<string, number>>("graphByCase", {}); // open graph tab per case
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [focusJob, setFocusJob] = useState<number | null>(null);
   const [jobsOpen, setJobsOpen] = useStored("jobsOpen", false);
@@ -47,9 +50,21 @@ export default function App() {
   const loadCases = useCallback(() => api.cases().then((c) => {
     setCases(c); setCaseId(c.some((x) => x.id === caseId) ? caseId : c[0]?.id ?? null);
   }).catch(fail), [caseId]);
-  const loadGraph = useCallback(() => { if (caseId) api.graph(caseId).then(setGraph).catch(fail); else setGraph({ nodes: [], edges: [] }); }, [caseId]);
+  const loadGraph = useCallback(() => {
+    if (!caseId) { setGraph({ nodes: [], edges: [] }); setGraphs([]); return; }
+    // both in one go so the canvas never filters new nodes with old graph membership
+    Promise.all([api.graph(caseId), api.graphs(caseId)]).then(([g, gs]) => { setGraph(g); setGraphs(gs); }).catch(fail);
+  }, [caseId]);
   useEffect(() => { void loadCases(); api.plugins().then(setPlugins).catch(fail); }, []);
   useEffect(() => { setSelected([]); setFocusJob(null); loadGraph(); }, [loadGraph]);
+
+  const activeGraph = graphs.find((g) => g.id === graphByCase[String(caseId)]) ?? graphs[0] ?? null;
+  const setActiveGraph = (id: number) => { if (caseId) { setGraphByCase({ ...graphByCase, [String(caseId)]: id }); setSelected([]); } };
+  const shownGraph = useMemo(() => {
+    if (!activeGraph) return graph;
+    const ids = new Set(activeGraph.entity_ids);
+    return { nodes: graph.nodes.filter((n) => ids.has(n.id)), edges: graph.edges.filter((e) => ids.has(e.source) && ids.has(e.target)) };
+  }, [graph, activeGraph]);
 
   const del = async () => {
     if (!caseId || selected.length === 0) return;
@@ -64,7 +79,7 @@ export default function App() {
     if (!caseId) return;
     const t = plugins.flatMap((p) => p.transforms).find((x) => x.id === tid);
     if (t && !t.passive && !confirm(`"${t.name}" is ACTIVE: it sends traffic to the selected targets.\n\n${t.description}\n\nOnly scan systems you are authorised to test. Run it?`)) return;
-    try { const j = await api.startJob(caseId, tid, selected); setFocusJob(j.id); setJobsOpen(true); say(`Job #${j.id} started: ${t?.name ?? tid}`); } catch (e) { fail(e); }
+    try { const j = await api.startJob(caseId, tid, selected, {}, activeGraph?.id ?? null); setFocusJob(j.id); setJobsOpen(true); say(`Job #${j.id} started: ${t?.name ?? tid}`); } catch (e) { fail(e); }
   };
   const jobFinished = (j: Job) => {
     if (j.status === "succeeded") { loadGraph(); say(`Job #${j.id} done: ${j.result.entities_emitted ?? 0} entities, ${j.result.edges_emitted ?? 0} links`); }
@@ -121,6 +136,8 @@ export default function App() {
       { id: "v:tools", label: "Tools & installs", run: go("tools") },
       { id: "v:appearance", label: "Appearance / theme", run: go("appearance") },
       { id: "v:account", label: "Account & password", run: go("account") },
+      { id: "v:data", label: "Data folder & backup", run: go("data") },
+      ...graphs.map((g) => ({ id: `g:${g.id}`, label: `Open graph: ${g.name}`, hint: "graph", run: () => { setActiveGraph(g.id); setView("graph"); } })),
       { id: "c:new", label: "New case", run: () => setDialog("new") },
       { id: "c:scope", label: "Edit case settings & scope", run: () => setDialog("edit") },
       { id: "j:toggle", label: "Show / hide jobs", run: () => setJobsOpen(!jobsOpen) },
@@ -132,13 +149,14 @@ export default function App() {
     ];
     if (caseId !== null) list.push({ id: "r:html", label: "Open printable report", run: () => window.open(api.reportUrl(caseId, "html"), "_blank") });
     return list;
-  }, [cases, graph.nodes, pluginTabs.length, applicable.length, caseId, selected.join(","), jobsOpen]); // rebuilt when inputs change
+  }, [cases, graph.nodes, graphs, pluginTabs.length, applicable.length, caseId, selected.join(","), jobsOpen]); // rebuilt when inputs change
 
   const needsCase = CASE_VIEWS.includes(view) || activeTab?.placement === "case";
   const body = () => {
     if (view === "plugins") return <div className="min-h-0 flex-1 overflow-auto"><PluginsPage plugins={plugins} /></div>;
     if (view === "tools") return <div className="min-h-0 flex-1 overflow-auto"><ToolsPage /></div>;
     if (view === "appearance") return <div className="min-h-0 flex-1 overflow-auto"><AppearancePage /></div>;
+    if (view === "data") return <div className="min-h-0 flex-1 overflow-auto"><DataPage say={say} /></div>;
     if (view === "account") return <div className="min-h-0 flex-1 overflow-auto"><AccountPage /></div>;
     if (needsCase && !current) return <NoCase onNew={() => setDialog("new")} />;
     if (activeTab) return (
@@ -153,7 +171,7 @@ export default function App() {
     if (current && view === "evidence") return <div className="min-h-0 flex-1 overflow-auto"><EvidencePage c={current} /></div>;
     if (current && view === "report") return <div className="min-h-0 flex-1 overflow-auto"><ReportPage c={current} /></div>;
     if (!current) return <NoCase onNew={() => setDialog("new")} />;
-    return <GraphPage caseId={current.id} graph={graph} reload={loadGraph} selected={selected} setSelected={setSelected} graphRef={graphRef}
+    return <GraphPage caseId={current.id} graph={shownGraph} graphs={graphs} activeGraph={activeGraph} setActiveGraph={setActiveGraph} reload={loadGraph} selected={selected} setSelected={setSelected} graphRef={graphRef}
       transforms={applicable} onRun={(id) => void run(id)} onDelete={() => void del()} say={say} focusJob={focusJob} setFocusJob={setFocusJob}
       onJobFinished={jobFinished} jobsOpen={jobsOpen} setJobsOpen={setJobsOpen} onRunning={setRunning} />;
   };
