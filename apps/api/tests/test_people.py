@@ -84,10 +84,10 @@ def test_harvester_phone_person(client):
     p2 = ent(client, cid, "phone", "020 7946 0958")
     job, _ = run(client, cid, "people.phone_info", [p2])
     assert job["status"] == "failed" and "country code" in job["error"]
-    person = ent(client, cid, "person", "Jöse Q. Ramírez")
+    person = ent(client, cid, "person", "Rénee Q. Fôxwood")
     job, log = run(client, cid, "people.person_usernames", [person])
     by, _ = graph(client, cid)
-    assert {("username", "joseramirez"), ("username", "jose.ramirez"), ("username", "jramirez")} <= set(by)
+    assert {("username", "reneefoxwood"), ("username", "renee.foxwood"), ("username", "rfoxwood")} <= set(by)
 
 
 def test_parsers_tolerate_odd_input():
