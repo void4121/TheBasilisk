@@ -136,3 +136,18 @@ checked once against the live ransomware.live and RansomLook APIs.
 - gowitness writes its jsonl (title/status/final URL); tools manifest `manual:` (phoneinfoga); chromium declared.
 - Migration 0008 uses plain ADD COLUMN: batch mode would cascade-delete edges (caught by a new upgrade test).
 Kali checks: capture a page (needs chromium), run ransomware_claims on a known victim, mark a subject and print reports.
+
+## Session 8 update (Claude Code, 2026-12-21) - ADR 0019 + 0020
+132 backend tests; strict TS build; Attack surface / Exploitation / Subjects pages checked in headless Firefox (Marionette).
+- **ADR 0019 vuln analysis & exploitation**: asset `criticality` tag (inspector), attack-surface summary per domain
+  (`app/attack_surface.py`, worst-first CVE priority from severity + CISA KEV + EPSS), `plugins/vuln_tools`
+  (nuclei/nikto/testssl.sh ACTIVE scanners + searchsploit read-only action), `passive_intel.cve_enrich` (keyless
+  EPSS+KEV), and a **record-only** Exploitation section (`exploits` table, `routes/offense.py`; the app NEVER
+  launches anything). Migration 0009 = plain ADD COLUMN.
+- **ADR 0020 PI round 2**: `passive_intel.opencorporates` + `opensanctions` transforms (KEY-GATED — both need the
+  owner's own paid/eligible key; launcher links remain the keyless fallback), `likely_emails` (MX-checked name
+  patterns), photo EXIF/GPS (`app/exif.py`, evidence `metadata` route, GPS → optional `location` entity), subject
+  chronology (`app/chronology.py`, timeline route), entity types photo/vehicle/event.
+- ALL tested against fake binaries + mocked HTTP only. First real runs happen on Kali.
+Kali checks: tag an asset's criticality + open Attack surface; run nuclei/nikto/testssl on a lab host; cve_enrich a
+CVE; read EXIF on a photo with GPS; add OpenCorporates/OpenSanctions keys then run those transforms.

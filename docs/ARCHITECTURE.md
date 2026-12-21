@@ -48,6 +48,13 @@ browser (React shell + GraphView) --HTTP/JSON--> FastAPI core --SQLAlchemy--> SQ
   core **Assets** (Censys-style query + facets) and **Domains** pages are computed in the browser from the case graph.
 - **Case work** (ADR 0009): notes and evidence files on cases/entities (`<data>/evidence/`, always served as downloads),
   computed timeline, HTML/Markdown reports (HTML -> browser print for PDF).
+- **Vuln & exploitation** (ADR 0019): `entities.criticality` tag, `attack_surface.py` (per-domain rollup + worst-first
+  CVE priority from severity/KEV/EPSS), `plugins/vuln_tools` (nuclei/nikto/testssl ACTIVE scanners + searchsploit
+  read-only action), `passive_intel.cve_enrich` (keyless EPSS+CISA KEV), `routes/offense.py` + `exploits` table —
+  **record & plan only, the app never launches an exploit**.
+- **PI round 2** (ADR 0020): `passive_intel.people_intel` (opencorporates/opensanctions KEY-GATED, likely_emails),
+  `exif.py` (exiftool read, GPS → optional `location` entity), `chronology.py` (per-subject timeline), entity types
+  photo/vehicle/event.
 - **Frontend typing & UX** (ADR 0010): types generated from OpenAPI (`make api-types`), Ctrl+K command palette,
   saved graph views (`graph_views`), server-side shortest path, `GraphView.tsx` as the only cytoscape importer.
 - **UI shell** (ADR 0011): top bar with case switcher + profile menu (plugins, account), grouped collapsible sidebar,
