@@ -135,3 +135,24 @@ def test_custom_scan_history_and_actions():
         assert act("diff", old=scans[1]["id"], new=scans[0]["id"]).status_code == 200
         assert act("diff", old="../x", new=scans[0]["id"]).status_code == 400
         act("delete_preset", name="My ports")
+
+
+def test_every_builtin_preset_builds():
+    """Each built-in preset must pass the builder's validation (root-only ones only fail for lack of root)."""
+    from unittest import mock
+
+    options = import_module("osint_plugin_nmap.options")
+    with mock.patch.object(options, "is_root", return_value=True):
+        for name, sel in options.BUILTIN_PRESETS.items():
+            args, _, _ = options.build_args(sel)
+            assert isinstance(args, list), name
+    with mock.patch.object(options, "is_root", return_value=False):
+        for name, sel in options.BUILTIN_PRESETS.items():
+            if "root" in name:
+                try:
+                    options.build_args(sel)
+                    raise AssertionError(f"{name} should need root")
+                except ValueError as exc:
+                    assert "root" in str(exc)
+            else:
+                options.build_args(sel)
