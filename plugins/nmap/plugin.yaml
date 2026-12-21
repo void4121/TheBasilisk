@@ -3,6 +3,8 @@ id: nmap
 name: Nmap
 version: 0.1.0
 description: Port and host discovery with nmap presets. Active - scope-checked; needs nmap on PATH (preinstalled on Kali).
+tools:
+  - {bin: nmap, apt: nmap, version_args: ["--version"], purpose: "Port, service and OS scanning"}
 entry: backend/transforms.py
 ui:
   tabs:

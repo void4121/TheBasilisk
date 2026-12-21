@@ -1,3 +1,77 @@
 @import "tailwindcss";
 @source "../../../plugins";  /* plugin tabs use Tailwind classes too */
+
+/* Themes (ADR 0015). The UI is written with Tailwind's zinc (neutrals) and sky (accent) classes; here those two
+   scales are pointed at CSS variables, so a theme is just a set of variable values on <html data-theme=...>
+   and an accent on <html data-accent=...>. Status colours (red/amber/emerald) stay fixed on purpose. */
+@theme inline {
+  --color-zinc-50: var(--n-50);   --color-zinc-100: var(--n-100); --color-zinc-200: var(--n-200);
+  --color-zinc-300: var(--n-300); --color-zinc-400: var(--n-400); --color-zinc-500: var(--n-500);
+  --color-zinc-600: var(--n-600); --color-zinc-700: var(--n-700); --color-zinc-800: var(--n-800);
+  --color-zinc-900: var(--n-900); --color-zinc-950: var(--n-950);
+  --color-sky-200: var(--a-200); --color-sky-300: var(--a-300); --color-sky-400: var(--a-400);
+  --color-sky-500: var(--a-500); --color-sky-600: var(--a-600); --color-sky-700: var(--a-700);
+}
+
+/* ---- neutrals ------------------------------------------------------------------------------------------------ */
+:root, [data-theme="graphite"] {
+  --n-50: #fafafa; --n-100: #f4f4f5; --n-200: #e4e4e7; --n-300: #d4d4d8; --n-400: #a1a1aa; --n-500: #71717a;
+  --n-600: #52525b; --n-700: #3f3f46; --n-800: #27272a; --n-900: #18181b; --n-950: #09090b;
+  --a-200: #bae6fd; --a-300: #7dd3fc; --a-400: #38bdf8; --a-500: #0ea5e9; --a-600: #0284c7; --a-700: #0369a1;
+  --glow: 14 165 233;
+}
+[data-theme="midnight"] {
+  --n-50: #f8fafc; --n-100: #eef2f9; --n-200: #dde4f0; --n-300: #c3cde0; --n-400: #8e9bb8; --n-500: #5f6d8c;
+  --n-600: #445170; --n-700: #313c57; --n-800: #1f2840; --n-900: #131a2e; --n-950: #080d1c;
+  --a-200: #c7d2fe; --a-300: #a5b4fc; --a-400: #818cf8; --a-500: #6366f1; --a-600: #4f46e5; --a-700: #4338ca;
+  --glow: 99 102 241;
+}
+[data-theme="frost"] {
+  --n-50: #eceff4; --n-100: #e5e9f0; --n-200: #d8dee9; --n-300: #c4cbd8; --n-400: #98a2b6; --n-500: #6c768b;
+  --n-600: #4c566a; --n-700: #3b4252; --n-800: #2e3440; --n-900: #242933; --n-950: #1b1f27;
+  --a-200: #c6e5ee; --a-300: #a3d4e2; --a-400: #88c0d0; --a-500: #5fa7bd; --a-600: #4a8ca2; --a-700: #3b7387;
+  --glow: 136 192 208;
+}
+[data-theme="ember"] {
+  --n-50: #fafaf9; --n-100: #f5f5f4; --n-200: #e7e5e4; --n-300: #d6d3d1; --n-400: #a8a29e; --n-500: #78716c;
+  --n-600: #57534e; --n-700: #44403c; --n-800: #292524; --n-900: #1c1917; --n-950: #0c0a09;
+  --a-200: #fed7aa; --a-300: #fdba74; --a-400: #fb923c; --a-500: #f97316; --a-600: #ea580c; --a-700: #c2410c;
+  --glow: 249 115 22;
+}
+[data-theme="terminal"] {
+  --n-50: #f3faf5; --n-100: #e6f2e9; --n-200: #cfe3d4; --n-300: #a9c8b1; --n-400: #739a7e; --n-500: #4f705a;
+  --n-600: #355241; --n-700: #243b2d; --n-800: #15261c; --n-900: #0c1711; --n-950: #050b07;
+  --a-200: #bbf7d0; --a-300: #86efac; --a-400: #4ade80; --a-500: #22c55e; --a-600: #16a34a; --a-700: #15803d;
+  --glow: 34 197 94;
+}
+[data-theme="violet"] {
+  --n-50: #f8f6fb; --n-100: #efecf5; --n-200: #e0dbeb; --n-300: #c9c1db; --n-400: #9a8fb3; --n-500: #6c6086;
+  --n-600: #4b3f63; --n-700: #362b4a; --n-800: #241c33; --n-900: #171123; --n-950: #0c0814;
+  --a-200: #f5d0fe; --a-300: #e9a8fb; --a-400: #d77ef5; --a-500: #c050e8; --a-600: #a234c9; --a-700: #8426a3;
+  --glow: 192 80 232;
+}
+
+/* ---- accent overrides (optional; default = the theme's own) --------------------------------------------------- */
+[data-accent="sky"]     { --a-200: #bae6fd; --a-300: #7dd3fc; --a-400: #38bdf8; --a-500: #0ea5e9; --a-600: #0284c7; --a-700: #0369a1; --glow: 14 165 233; }
+[data-accent="indigo"]  { --a-200: #c7d2fe; --a-300: #a5b4fc; --a-400: #818cf8; --a-500: #6366f1; --a-600: #4f46e5; --a-700: #4338ca; --glow: 99 102 241; }
+[data-accent="violet"]  { --a-200: #ddd6fe; --a-300: #c4b5fd; --a-400: #a78bfa; --a-500: #8b5cf6; --a-600: #7c3aed; --a-700: #6d28d9; --glow: 139 92 246; }
+[data-accent="fuchsia"] { --a-200: #f5d0fe; --a-300: #f0abfc; --a-400: #e879f9; --a-500: #d946ef; --a-600: #c026d3; --a-700: #a21caf; --glow: 217 70 239; }
+[data-accent="rose"]    { --a-200: #fecdd3; --a-300: #fda4af; --a-400: #fb7185; --a-500: #f43f5e; --a-600: #e11d48; --a-700: #be123c; --glow: 244 63 94; }
+[data-accent="orange"]  { --a-200: #fed7aa; --a-300: #fdba74; --a-400: #fb923c; --a-500: #f97316; --a-600: #ea580c; --a-700: #c2410c; --glow: 249 115 22; }
+[data-accent="amber"]   { --a-200: #fde68a; --a-300: #fcd34d; --a-400: #fbbf24; --a-500: #f59e0b; --a-600: #d97706; --a-700: #b45309; --glow: 245 158 11; }
+[data-accent="emerald"] { --a-200: #a7f3d0; --a-300: #6ee7b7; --a-400: #34d399; --a-500: #10b981; --a-600: #059669; --a-700: #047857; --glow: 16 185 129; }
+[data-accent="teal"]    { --a-200: #99f6e4; --a-300: #5eead4; --a-400: #2dd4bf; --a-500: #14b8a6; --a-600: #0d9488; --a-700: #0f766e; --glow: 20 184 166; }
+[data-accent="cyan"]    { --a-200: #a5f3fc; --a-300: #67e8f9; --a-400: #22d3ee; --a-500: #06b6d4; --a-600: #0891b2; --a-700: #0e7490; --glow: 6 182 212; }
+
 html, body, #root { height: 100%; }
+body { background: var(--n-950); color: var(--n-100); color-scheme: dark; }
+
+/* Subtle accent glow at the top of the app and on primary surfaces (off with data-glow="off"). */
+.app-glow { background:
+  radial-gradient(1200px 420px at 15% -180px, rgb(var(--glow) / 0.10), transparent 70%),
+  radial-gradient(900px 380px at 95% -200px, rgb(var(--glow) / 0.06), transparent 70%), var(--n-950); }
+[data-glow="off"] .app-glow { background: var(--n-950); }
+.accent-bar { background: linear-gradient(90deg, var(--a-500), var(--a-300) 60%, transparent); }
+
+/* Thin themed scrollbars. */
+* { scrollbar-width: thin; scrollbar-color: var(--n-700) transparent; }

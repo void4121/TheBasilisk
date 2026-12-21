@@ -5,6 +5,19 @@ import type { Edge, Node } from "../api";
 import { entityStyle } from "../entityTypes";
 import { iconDataUri } from "../icons";
 import { treeLayout } from "./treeLayout";
+import { cssVar, THEME_EVENT } from "../theme";
+
+/** Colour the canvas from the active theme (index.css variables); called at start and on every theme change. */
+function applyThemeColors(c: Core): void {
+  const n = (k: number) => cssVar(`--n-${k}`) || "#71717a", a400 = cssVar("--a-400") || "#38bdf8";
+  c.style()
+    .selector("node").style({ "border-color": n(900), color: n(300), "text-background-color": n(950) })
+    .selector("node:selected").style({ "border-color": n(100), "overlay-color": a400 })
+    .selector("edge").style({ "line-color": n(600), "target-arrow-color": n(600), color: n(400), "text-background-color": n(950) })
+    .selector("edge:selected").style({ "line-color": a400, "target-arrow-color": a400 })
+    .selector("edge.hl").style({ "line-color": "#facc15", "target-arrow-color": "#facc15" })
+    .update();
+}
 
 export type LayoutName = "tree-lr" | "tree-tb" | "organic" | "circle" | "concentric" | "grid";
 export type EdgeStyle = "auto" | "straight" | "orthogonal" | "curved";
@@ -160,6 +173,9 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
       if (p) context.current?.(Number(n.id()), p.clientX, p.clientY);
     });
     cy.current = c;
+    applyThemeColors(c);
+    const recolor = () => applyThemeColors(c);
+    window.addEventListener(THEME_EVENT, recolor);
     const ro = new ResizeObserver(() => c.resize()); // panels are resizable: keep the canvas in sync
     if (el.current) ro.observe(el.current);
 
@@ -203,7 +219,8 @@ const GraphView = forwardRef<GraphHandle, Props>(function GraphView(
     window.addEventListener("keyup", keyup);
     return () => {
       ro.disconnect(); box.removeEventListener("mousedown", down); box.removeEventListener("wheel", wheel); window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
-      window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup); c.destroy();
+      window.removeEventListener("keydown", keydown); window.removeEventListener("keyup", keyup);
+      window.removeEventListener(THEME_EVENT, recolor); c.destroy();
     };
   }, []);
 

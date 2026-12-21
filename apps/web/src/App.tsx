@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, Case, Edge, Job, Node, PluginInfo, streamJob } from "./api";
 import AssetsPage, { AssetActions } from "./components/assets/AssetsPage";
 import DomainsPage from "./components/assets/DomainsPage";
+import AppearancePage from "./components/AppearancePage";
+import ToolsPage from "./components/ToolsPage";
 import CaseDialog from "./components/CaseDialog";
 import { EvidencePage, NotesPage, ReportPage } from "./components/CasePages";
 import CommandPalette, { Command } from "./components/CommandPalette";
@@ -17,7 +19,7 @@ import TopBar from "./components/TopBar";
 import PluginTab from "./plugin-ui/PluginTab";
 import { Icon } from "./icons";
 
-type View = "graph" | "assets" | "domains" | "notes" | "evidence" | "report" | "plugins" | "account" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
+type View = "graph" | "assets" | "domains" | "notes" | "evidence" | "report" | "plugins" | "tools" | "appearance" | "account" | `tab:${string}:${string}`; // tab:<plugin>:<tab id>
 const CASE_VIEWS = ["graph", "assets", "domains", "notes", "evidence", "report"];
 const TAB_ICONS: Record<string, string> = { nmap: "target", recon_ng: "search", dns_basic: "upload", openvas: "shield", passive_intel: "route" };
 
@@ -116,6 +118,8 @@ export default function App() {
       { id: "v:evidence", label: "Go to Evidence", run: go("evidence") },
       { id: "v:report", label: "Go to Report", run: go("report") },
       { id: "v:plugins", label: "Plugins & API keys", run: go("plugins") },
+      { id: "v:tools", label: "Tools & installs", run: go("tools") },
+      { id: "v:appearance", label: "Appearance / theme", run: go("appearance") },
       { id: "v:account", label: "Account & password", run: go("account") },
       { id: "c:new", label: "New case", run: () => setDialog("new") },
       { id: "c:scope", label: "Edit case settings & scope", run: () => setDialog("edit") },
@@ -133,6 +137,8 @@ export default function App() {
   const needsCase = CASE_VIEWS.includes(view) || activeTab?.placement === "case";
   const body = () => {
     if (view === "plugins") return <div className="min-h-0 flex-1 overflow-auto"><PluginsPage plugins={plugins} /></div>;
+    if (view === "tools") return <div className="min-h-0 flex-1 overflow-auto"><ToolsPage /></div>;
+    if (view === "appearance") return <div className="min-h-0 flex-1 overflow-auto"><AppearancePage /></div>;
     if (view === "account") return <div className="min-h-0 flex-1 overflow-auto"><AccountPage /></div>;
     if (needsCase && !current) return <NoCase onNew={() => setDialog("new")} />;
     if (activeTab) return (
@@ -153,7 +159,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-full flex-col bg-zinc-950 text-zinc-100">
+    <div className="app-glow flex h-full flex-col text-zinc-100">
       <CommandPalette commands={commands} />
       <TopBar cases={cases} current={current} onSwitch={(id) => { setCaseId(id); if (!CASE_VIEWS.includes(view) && !activeTab) setView("graph"); }}
         onNewCase={() => setDialog("new")} onEditCase={() => setDialog("edit")} running={running}

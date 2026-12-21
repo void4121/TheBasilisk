@@ -16,6 +16,7 @@ import yaml
 from . import config
 from .sdk import ActionMeta, TransformMeta
 from .settings import parse_settings
+from .tools import parse_tools
 
 SCHEMA_VERSION = 1
 PLUGIN_ID = re.compile(r"^[a-z0-9_]{1,64}$")
@@ -35,6 +36,7 @@ class LoadedPlugin:
     actions: dict[str, tuple[ActionMeta, Any]] = field(default_factory=dict)
     tabs: list[dict[str, str]] = field(default_factory=list)
     settings: list[dict[str, Any]] = field(default_factory=list)  # validated by app.settings.parse_settings
+    tools: list[dict[str, Any]] = field(default_factory=list)     # validated by app.tools.parse_tools
     module: types.ModuleType | None = None
 
 
@@ -87,6 +89,7 @@ def _load_one(manifest) -> LoadedPlugin:
         plugin = LoadedPlugin(meta["id"], meta["name"], str(meta["version"]), meta.get("description", ""))
         plugin.tabs = parse_tabs(meta.get("ui"))
         plugin.settings = parse_settings(meta.get("settings"))
+        plugin.tools = parse_tools(meta.get("tools"))
     except Exception as exc:
         return LoadedPlugin(folder.name, folder.name, "?", "", error=f"bad manifest: {exc}")
     try:

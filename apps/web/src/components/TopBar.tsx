@@ -14,15 +14,16 @@ interface Props {
   onEditCase: () => void;
   running: number;
   onShowJobs: () => void;
-  onOpen: (view: "plugins" | "account") => void;
+  onOpen: (view: "plugins" | "tools" | "appearance" | "account") => void;
 }
 
 export default function TopBar({ cases, current, onSwitch, onNewCase, onEditCase, running, onShowJobs, onOpen }: Props) {
   const scopeLines = current?.scope.split("\n").filter((s) => s.trim()).length ?? 0;
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-zinc-800 bg-zinc-950 px-3">
+    <header className="relative flex h-12 shrink-0 items-center gap-3 border-b border-zinc-800/80 bg-zinc-950/40 px-3 backdrop-blur">
+      <div className="accent-bar pointer-events-none absolute inset-x-0 -bottom-px h-px opacity-60" />
       <div className="flex items-center gap-2 pr-2 font-semibold tracking-tight">
-        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-sky-600/20 text-sky-400"><Icon name="target" size={17} /></span>
+        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-sky-500/30 to-sky-700/20 text-sky-300 ring-1 ring-sky-500/30"><Icon name="target" size={17} /></span>
         <span className="hidden sm:inline">OSINT Platform</span>
       </div>
       <CaseSwitcher cases={cases} current={current} onSwitch={onSwitch} onNewCase={onNewCase} onEditCase={onEditCase} />
@@ -81,11 +82,11 @@ function ProfileMenu({ onOpen }: { onOpen: Props["onOpen"] }) {
   const ref = useOutside(() => setOpen(false));
   useEffect(() => { api.authStatus().then((s) => setUser(s.user?.username ?? null)).catch(() => undefined); }, []);
   const logout = async () => { await api.logout().catch(() => undefined); window.location.reload(); };
-  const go = (v: "plugins" | "account") => () => { setOpen(false); onOpen(v); };
+  const go = (v: "plugins" | "tools" | "appearance" | "account") => () => { setOpen(false); onOpen(v); };
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen(!open)} className={`${iconBtn} rounded-full`} title={user ? `Signed in as ${user}` : "Profile"} aria-label="Profile">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-sm font-semibold uppercase text-white">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-sky-700 shadow-[0_0_12px_rgb(var(--glow)/0.45)] text-sm font-semibold uppercase text-white">
           {user ? user[0] : <Icon name="user" size={16} />}
         </span>
       </button>
@@ -96,6 +97,8 @@ function ProfileMenu({ onOpen }: { onOpen: Props["onOpen"] }) {
           </div>
           <div className="py-1">
             <MenuItem icon="grid" onClick={go("plugins")}>Plugins & API keys</MenuItem>
+            <MenuItem icon="wrench" onClick={go("tools")}>Tools & installs</MenuItem>
+            <MenuItem icon="palette" onClick={go("appearance")}>Appearance</MenuItem>
             <MenuItem icon="key" onClick={go("account")}>Account & password</MenuItem>
           </div>
           <MenuSep />

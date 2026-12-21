@@ -3,6 +3,8 @@ id: recon_ng
 name: recon-ng
 version: 0.1.0
 description: Runs recon-ng modules (one workspace per case) and adds their findings to the graph. Needs recon-ng (preinstalled on Kali).
+tools:
+  - {bin: recon-cli, apt: recon-ng, purpose: "recon-ng command-line runner (installs the whole recon-ng framework)"}
 entry: backend/transforms.py
 ui:
   tabs:

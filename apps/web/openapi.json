@@ -202,6 +202,32 @@
     "title": "HTTPValidationError",
     "type": "object"
    },
+   "InstallIn": {
+    "properties": {
+     "bin": {
+      "maxLength": 64,
+      "title": "Bin",
+      "type": "string"
+     },
+     "method": {
+      "pattern": "^(apt|pipx)$",
+      "title": "Method",
+      "type": "string"
+     },
+     "plugin_id": {
+      "maxLength": 64,
+      "title": "Plugin Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "plugin_id",
+     "bin",
+     "method"
+    ],
+    "title": "InstallIn",
+    "type": "object"
+   },
    "JobOut": {
     "properties": {
      "case_id": {
@@ -2330,6 +2356,106 @@
     "summary": "Put Settings",
     "tags": [
      "plugins"
+    ]
+   }
+  },
+  "/api/v1/tools": {
+   "get": {
+    "description": "Every tool declared by a plugin manifest, with path and version if installed.",
+    "operationId": "list_tools_api_v1_tools_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Tools",
+    "tags": [
+     "tools"
+    ]
+   }
+  },
+  "/api/v1/tools/install": {
+   "post": {
+    "description": "Install a declared tool with its declared package (409 if another install is running).",
+    "operationId": "install_api_v1_tools_install_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InstallIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Install",
+    "tags": [
+     "tools"
+    ]
+   }
+  },
+  "/api/v1/tools/installs/{install_id}": {
+   "get": {
+    "operationId": "install_status_api_v1_tools_installs__install_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "install_id",
+      "required": true,
+      "schema": {
+       "title": "Install Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Install Status",
+    "tags": [
+     "tools"
     ]
    }
   },

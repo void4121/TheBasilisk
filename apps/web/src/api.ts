@@ -39,6 +39,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return r.json();
 }
 export const UNAUTHORIZED = "osint:unauthorized";
+export interface ToolMethod { method: "apt" | "pipx"; package: string; command: string }
+export interface ToolInfo { plugin_id: string; plugin: string; bin: string; purpose: string; path: string | null; version: string; methods: ToolMethod[] }
+export interface ToolInstall { id: number; bin: string; method: string; package: string; status: "running" | "done" | "failed"; returncode: number | null; log: string[]; command: string }
 export interface AuthStatus { auth_disabled: boolean; setup_required: boolean; user: { username: string } | null }
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
@@ -48,6 +51,9 @@ export const api = {
   login: (username: string, password: string) => req<{ username: string }>("/auth/login", post({ username, password })),
   logout: () => req<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   changePassword: (current_password: string, new_password: string) => req<{ ok: boolean }>("/auth/password", post({ current_password, new_password })),
+  tools: () => req<{ running: ToolInstall | null; tools: ToolInfo[] }>("/tools"),
+  installTool: (plugin_id: string, bin: string, method: string) => req<ToolInstall>("/tools/install", post({ plugin_id, bin, method })),
+  toolInstall: (id: number) => req<ToolInstall>(`/tools/installs/${id}`),
   cases: () => req<Case[]>("/cases"),
   createCase: (c: Omit<Case, "id">) => req<Case>("/cases", post(c)),
   updateCase: (id: number, c: Omit<Case, "id">) => req<Case>(`/cases/${id}`, { method: "PUT", body: JSON.stringify(c) }),

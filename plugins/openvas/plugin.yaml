@@ -3,6 +3,8 @@ id: openvas
 name: OpenVAS / Greenbone
 version: 0.1.0
 description: Vulnerability scans with your local OpenVAS (gvmd) - progress in Jobs, findings as ports and vulnerabilities in the graph; import reports from scans run in Greenbone's web UI. Active - scope-checked.
+tools:
+  - {bin: gvm-start, apt: gvm, purpose: "OpenVAS / Greenbone stack (then run sudo gvm-setup once)"}
 entry: backend/transforms.py
 ui:
   tabs:

@@ -6,11 +6,11 @@ LogLine objects; on cancel/timeout the whole process group is terminated, then k
 """
 import asyncio
 import os
-import shutil
 import signal
 from collections.abc import AsyncIterator, Iterable
 
 from .sdk import LogLine
+from .tools import which
 
 READ_LIMIT = 1 << 20  # longest single output line we accept (bytes)
 KILL_GRACE_SECONDS = 3.0
@@ -29,7 +29,7 @@ def _validate(argv: list[str], allow: Iterable[str]) -> str:
     prog = argv[0]
     if os.sep in prog or prog not in set(allow):
         raise ProcessError(f"program {prog!r} is not allowlisted")
-    path = shutil.which(prog)
+    path = which(prog)   # PATH plus ~/.local/bin (pipx) and ~/go/bin
     if not path:
         raise ProcessError(f"{prog} is not installed (not found on PATH)")
     return path

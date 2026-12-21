@@ -89,7 +89,7 @@ export default function GraphPage(p: Props) {
             </div>
             <button className={`${iconBtn} m-1 shrink-0 -scale-x-100`} onClick={() => setInspOpen(!inspOpen)} title={inspOpen ? "Hide inspector" : "Show inspector"}><Icon name="sidebar" size={15} /></button>
           </div>
-          <div className={`relative min-h-0 flex-1 bg-[radial-gradient(circle,#27272a_1px,transparent_1px)] [background-size:22px_22px] ${dragOver ? "outline outline-2 -outline-offset-4 outline-sky-500/60" : ""}`}
+          <div className={`relative min-h-0 flex-1 bg-[radial-gradient(circle,var(--n-800)_1px,transparent_1px)] [background-size:22px_22px] ${dragOver ? "outline outline-2 -outline-offset-4 outline-sky-500/60" : ""}`}
             onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_MIME)) { e.preventDefault(); setDragOver(true); } }}
             onDragLeave={() => setDragOver(false)} onDrop={onDrop} onContextMenu={(e) => e.preventDefault()}>
             <GraphView ref={graphRef} nodes={graph.nodes} edges={graph.edges} selected={selected} onSelect={p.setSelected}

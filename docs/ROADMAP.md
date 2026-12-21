@@ -15,6 +15,7 @@
 
 - UI redesign (ADR 0011), OpenVAS plugin (ADR 0012), `app.sdk.fetch` + ReconUI merged as `passive_intel`, Assets and Domains pages (ADR 0013).
 - Graph Select/Pan modes, own wheel zoom, keyboard shortcuts, bulk delete (ADR 0014).
+- Profile → Tools & installs (manifest `tools:`, pkexec/pipx installs) and Appearance themes (ADR 0015).
 
 ## Next (suggestions, not agreed yet)
 1. Verify recon-ng against the real tool on Kali; fix any CLI/schema differences in `plugins/recon_ng/backend/`.
