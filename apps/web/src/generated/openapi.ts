@@ -393,6 +393,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/evidence/{evidence_id}/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evidence Metadata
+         * @description Read a file's EXIF/metadata with exiftool; optionally add a location entity from its GPS (ADR 0020).
+         */
+        post: operations["evidence_metadata_api_v1_cases__case_id__evidence__evidence_id__metadata_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/exploits": {
         parameters: {
             query?: never;
@@ -669,6 +689,26 @@ export interface paths {
          * @description Everything linked to this entity (it need not be marked as a subject), grouped by kind.
          */
         get: operations["get_dossier_api_v1_cases__case_id__subjects__entity_id__dossier_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/subjects/{entity_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Subject Timeline
+         * @description Dated facts about this subject and everything in its dossier, newest first (ADR 0020).
+         */
+        get: operations["get_subject_timeline_api_v1_cases__case_id__subjects__entity_id__timeline_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1298,6 +1338,28 @@ export interface components {
              */
             scope: string;
         };
+        /**
+         * ChronoEvent
+         * @description One dated fact about a subject (ADR 0020), for the subject chronology.
+         */
+        ChronoEvent: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Entity
+             * @default
+             */
+            entity: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Ts */
+            ts: string;
+        };
         /** Credentials */
         Credentials: {
             /** Password */
@@ -1468,6 +1530,39 @@ export interface components {
             sha256: string;
             /** Size */
             size: number;
+        };
+        /** ExifGps */
+        ExifGps: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Maps Url */
+            maps_url: string;
+            /** Value */
+            value: string;
+        };
+        /** ExifIn */
+        ExifIn: {
+            /**
+             * Create Location
+             * @default false
+             */
+            create_location: boolean;
+        };
+        /** ExifOut */
+        ExifOut: {
+            /** Created Location */
+            created_location?: number | null;
+            gps: components["schemas"]["ExifGps"] | null;
+            /** Metadata */
+            metadata: {
+                [key: string]: unknown;
+            };
+            /** People */
+            people: string[];
+            /** Software */
+            software: string[];
         };
         /**
          * ExploitIn
@@ -2829,6 +2924,42 @@ export interface operations {
             };
         };
     };
+    evidence_metadata_api_v1_cases__case_id__evidence__evidence_id__metadata_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: number;
+                evidence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExifIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExifOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_exploits_api_v1_cases__case_id__exploits_get: {
         parameters: {
             query?: never;
@@ -3526,6 +3657,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DossierOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_subject_timeline_api_v1_cases__case_id__subjects__entity_id__timeline_get: {
+        parameters: {
+            query?: {
+                depth?: number;
+            };
+            header?: never;
+            path: {
+                case_id: number;
+                entity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChronoEvent"][];
                 };
             };
             /** @description Validation Error */

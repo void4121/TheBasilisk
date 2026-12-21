@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
-import json
-print(json.dumps([{"SourceFile": "x.pdf", "Author": "Jane Doe", "Creator": "Microsoft Word 2016", "LastModifiedBy": "jdoe",
-                   "Producer": "Adobe PDF Library 15.0", "Company": "Acme Corp", "Title": "Budget", "CreateDate": "2019:01:01"}]))
+import json, sys
+path = sys.argv[-1]
+try:
+    data = open(path, "rb").read()
+except OSError:
+    data = b""
+if b"GPSJPEG" in data:  # the EXIF test uploads an image carrying this marker
+    print(json.dumps([{"SourceFile": path, "Make": "Canon", "Model": "EOS 80D",
+                       "DateTimeOriginal": "2024:06:01 10:00:00", "GPSLatitude": 48.858093, "GPSLongitude": 2.294694,
+                       "Artist": "A. Photographer", "Software": "Adobe Lightroom"}]))
+else:
+    print(json.dumps([{"SourceFile": path, "Author": "Jane Doe", "Creator": "Microsoft Word 2016", "LastModifiedBy": "jdoe",
+                       "Producer": "Adobe PDF Library 15.0", "Company": "Acme Corp", "Title": "Budget", "CreateDate": "2019:01:01"}]))

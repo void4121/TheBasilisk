@@ -106,7 +106,7 @@ export function launchers(type: string, value: string, context: string[] = []): 
   if (type === "company") return org(value);
   if (type === "domain") return org(value.split(".")[0], value);
   if (type === "location" || type === "address") return place(value);
-  if ((type === "url" || type === "account") && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(value)) return image(value);
+  if (type === "photo" || ((type === "url" || type === "account") && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(value))) return image(value);
   return [{ title: "Search engines", items: [g("Google: exact", q(value)), { label: "Bing", url: `https://www.bing.com/search?q=${e(q(value))}` }] }];
 }
 

@@ -16,3 +16,5 @@ settings:
   - {key: probe_timeout, label: Active probe timeout per connection (s), type: int, default: 3}
   - {key: github_token, label: GitHub token (for code search), type: secret, help: "github.com → Settings → Developer settings → Personal access tokens (no scopes needed for public code)."}
   - {key: gitlab_token, label: GitLab token (optional, for code search), type: secret, help: "gitlab.com → Preferences → Access tokens, scope read_api."}
+  - {key: opencorporates_token, label: OpenCorporates API token, type: secret, help: "Paid plan from opencorporates.com; used by the Company registry transform. Without it, use the launcher on Subjects."}
+  - {key: opensanctions_api_key, label: OpenSanctions API key, type: secret, help: "opensanctions.org - free tier is NON-COMMERCIAL only and /search is billed per request. Check eligibility/cost first."}

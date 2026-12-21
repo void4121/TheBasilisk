@@ -18,7 +18,7 @@ MAX_ITEMS = 3000
 SECTIONS: list[tuple[str, str, set[str]]] = [
     ("names", "Names, usernames & aliases", {"username", "alias"}),
     ("contact", "Email & phone", {"email", "phone"}),
-    ("online", "Online accounts & pages", {"account", "url", "certificate"}),
+    ("online", "Online accounts & pages", {"account", "url", "certificate", "photo"}),
     ("people", "People (associates, relatives, aliases)", {"person"}),
     ("orgs", "Organizations & employers", {"company"}),
     ("places", "Places & addresses", {"location", "address"}),

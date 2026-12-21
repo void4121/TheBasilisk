@@ -10,11 +10,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import activity, capture as web_capture, case_files, config, graph
+from .. import activity, capture as web_capture, case_files, config, exif, graph
 from ..db import get_session
 from ..models import Entity, Evidence, Note, as_utc, now
 from .cases import _case
-from ..schemas import CaptureIn, EvidenceOut, NoteOut
+from ..schemas import CaptureIn, EvidenceOut, ExifIn, ExifOut, NoteOut
 
 router = APIRouter(prefix="/api/v1/cases/{case_id}", tags=["notes"])
 CONTROL = re.compile(r"[\x00-\x1f\x7f/\\]")
@@ -168,6 +168,30 @@ def delete_evidence(case_id: int, evidence_id: int, request: Request, db: Sessio
     if not db.scalar(select(Evidence).where(Evidence.case_id == case_id, Evidence.sha256 == sha)):
         (_evidence_dir(case_id) / sha).unlink(missing_ok=True)
     return {"deleted": evidence_id}
+
+
+@router.post("/evidence/{evidence_id}/metadata", response_model=ExifOut)
+async def evidence_metadata(case_id: int, evidence_id: int, body: ExifIn, request: Request, db: Session = Depends(get_session)):
+    """Read a file's EXIF/metadata with exiftool; optionally add a location entity from its GPS (ADR 0020)."""
+    ev = db.get(Evidence, evidence_id)
+    if not ev or ev.case_id != case_id:
+        raise HTTPException(404, "evidence not found")
+    try:
+        res = await exif.read_exif(_evidence_dir(case_id) / ev.sha256)
+    except (RuntimeError, FileNotFoundError) as e:
+        raise HTTPException(400, str(e))
+    created = None
+    if body.create_location and res["gps"]:
+        loc = graph.upsert_entity(db, case_id, "location", res["gps"]["value"],
+                                  attrs={"maps": res["gps"]["maps_url"], "from_exif": ev.filename}, source="exif")
+        db.flush()
+        if ev.entity_id:
+            graph.upsert_edge(db, case_id, ev.entity_id, loc.id, "photo_location", "exif")
+        activity.log(db, case_id, "exif.location", f"{ev.filename}: {res['gps']['value']}", activity.actor(request))
+        db.commit()
+        case_files.touch(case_id)
+        created = loc.id
+    return {**res, "created_location": created}
 
 
 def store_bytes(case_id: int, data: bytes) -> str:

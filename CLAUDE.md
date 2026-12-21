@@ -39,6 +39,10 @@ Target machines have ~8 GB RAM: keep everything lightweight (no Postgres/Neo4j/D
 | tag an asset's criticality           | `entities.criticality` via `PATCH /cases/{id}/entities/{id}` (ADR 0019) |
 | attack-surface summary per domain    | `app/attack_surface.py` + `GET /cases/{id}/attack-surface` (ADR 0019) |
 | flag/prioritise CVEs (EPSS, KEV)     | `passive_intel.cve_enrich` (keyless FIRST.org + CISA KEV; ADR 0019) |
+| company registry / sanctions lookup  | `passive_intel.opencorporates` / `opensanctions` (key-gated, paid/eligibility; ADR 0020) |
+| guess likely emails for a person     | `passive_intel.likely_emails` (name+domain patterns, MX-checked; ADR 0020) |
+| read photo EXIF / GPS from evidence  | `app/exif.py` + `POST /cases/{id}/evidence/{id}/metadata` (exiftool; ADR 0020) |
+| subject chronology / timeline        | `app/chronology.py` + `GET /cases/{id}/subjects/{id}/timeline` (ADR 0020) |
 | record an exploitation plan/attempt  | `app/routes/offense.py` + `exploits` table (RECORD & PLAN ONLY; ADR 0019) |
 | add a migration on an existing table | `op.add_column`, never `batch_alter_table` on referenced tables (cascade deletes! ADR 0018) |
 | record a design decision             | `docs/adr/NNNN-title.md`                          |

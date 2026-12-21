@@ -9,6 +9,7 @@ import { btn, card, input, page, primary } from "../../ui";
 import AddFinding from "./AddFinding";
 import Dossier from "./Dossier";
 import Launcher from "./Launcher";
+import Timeline from "./Timeline";
 
 interface Props {
   c: Case; nodes: Node[]; edges: Edge[]; reload: () => void; say: (m: string) => void;
@@ -67,6 +68,7 @@ export default function SubjectsPage({ c, nodes, edges, reload, say, focusId, se
               <button className={btn} onClick={() => onShow(current.id)}><Icon name="share" size={14} />Graph</button>
             </div>
             {data && <Dossier caseId={c.id} data={data} onChanged={reload} say={say} onShow={onShow} onLaunch={(type, value) => setLaunchFor({ type, value })} />}
+            <Timeline caseId={c.id} subjectId={current.id} stamp={stamp} />
           </> : <div className={`${card} text-sm text-zinc-400`}>Pick or add a subject.</div>}
         </main>
         {current && <aside className="space-y-4">

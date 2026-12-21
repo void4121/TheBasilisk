@@ -13,6 +13,7 @@ from .common import SHARED, check_domain, is_global, name_tokens, org_match
 from .graphout import host_items, ip_items, probe_items, profile_items, resolve_items
 from .probe import TOP_PORTS, active_scan, parse_ports
 from .extras import *  # noqa: F401,F403  (more transforms, ADR 0017; the loader looks at this module's names)
+from .people_intel import *  # noqa: F401,F403  (people / due-diligence transforms, ADR 0020)
 
 NAME_TYPES = ["domain", "host"]
 

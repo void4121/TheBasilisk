@@ -216,6 +216,34 @@ class AttackSurfaceOut(BaseModel):
     counts: dict[str, int]          # criticality tag -> number of assets tagged
 
 
+class ExifIn(BaseModel):
+    create_location: bool = False  # also add a location entity from GPS and link it to the evidence's entity
+
+
+class ExifGps(BaseModel):
+    lat: float
+    lon: float
+    value: str
+    maps_url: str
+
+
+class ExifOut(BaseModel):
+    metadata: dict
+    gps: ExifGps | None
+    people: list[str]
+    software: list[str]
+    created_location: int | None = None  # entity id, if a location was created from GPS
+
+
+class ChronoEvent(BaseModel):
+    """One dated fact about a subject (ADR 0020), for the subject chronology."""
+    ts: str                 # ISO date/datetime, best-effort normalised
+    label: str
+    kind: str               # entity | attr | evidence | note | capture
+    entity: str = ""        # the entity the fact is about
+    detail: str = ""
+
+
 class GraphOut(BaseModel):
     nodes: list[NodeOut]
     edges: list[EdgeOut]

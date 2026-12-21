@@ -36,6 +36,8 @@ export type DossierItem = S["DossierItem"];
 export type AttackSurface = S["AttackSurfaceOut"];
 export type AttackSurfaceAsset = S["AttackSurfaceAsset"];
 export type AssetVuln = S["AssetVuln"];
+export type ExifResult = S["ExifOut"];
+export type ChronoEvent = S["ChronoEvent"];
 export type Exploit = S["ExploitOut"];
 export type ExploitIn = S["ExploitIn"];
 export type ExploitStatus = S["ExploitOut"]["status"];
@@ -78,6 +80,9 @@ export const api = {
   subjects: (id: number) => req<Node[]>(`/cases/${id}/subjects`),
   dossier: (id: number, eid: number, depth = 2, includeRuledOut = false) =>
     req<Dossier>(`/cases/${id}/subjects/${eid}/dossier?depth=${depth}&include_ruled_out=${includeRuledOut}`),
+  subjectTimeline: (id: number, eid: number) => req<ChronoEvent[]>(`/cases/${id}/subjects/${eid}/timeline`),
+  evidenceMetadata: (id: number, evId: number, createLocation = false) =>
+    req<ExifResult>(`/cases/${id}/evidence/${evId}/metadata`, post({ create_location: createLocation })),
   activity: (id: number) => req<Activity[]>(`/cases/${id}/activity`),
   attackSurface: (id: number) => req<AttackSurface>(`/cases/${id}/attack-surface`),
   exploits: (id: number) => req<Exploit[]>(`/cases/${id}/exploits`),

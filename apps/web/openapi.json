@@ -533,6 +533,40 @@
     "title": "CaseOut",
     "type": "object"
    },
+   "ChronoEvent": {
+    "description": "One dated fact about a subject (ADR 0020), for the subject chronology.",
+    "properties": {
+     "detail": {
+      "default": "",
+      "title": "Detail",
+      "type": "string"
+     },
+     "entity": {
+      "default": "",
+      "title": "Entity",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "ts": {
+      "title": "Ts",
+      "type": "string"
+     }
+    },
+    "required": [
+     "ts",
+     "label",
+     "kind"
+    ],
+    "title": "ChronoEvent",
+    "type": "object"
+   },
    "Credentials": {
     "properties": {
      "password": {
@@ -986,6 +1020,97 @@
      "created_at"
     ],
     "title": "EvidenceOut",
+    "type": "object"
+   },
+   "ExifGps": {
+    "properties": {
+     "lat": {
+      "title": "Lat",
+      "type": "number"
+     },
+     "lon": {
+      "title": "Lon",
+      "type": "number"
+     },
+     "maps_url": {
+      "title": "Maps Url",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "lat",
+     "lon",
+     "value",
+     "maps_url"
+    ],
+    "title": "ExifGps",
+    "type": "object"
+   },
+   "ExifIn": {
+    "properties": {
+     "create_location": {
+      "default": false,
+      "title": "Create Location",
+      "type": "boolean"
+     }
+    },
+    "title": "ExifIn",
+    "type": "object"
+   },
+   "ExifOut": {
+    "properties": {
+     "created_location": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created Location"
+     },
+     "gps": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ExifGps"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+     },
+     "people": {
+      "items": {
+       "type": "string"
+      },
+      "title": "People",
+      "type": "array"
+     },
+     "software": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Software",
+      "type": "array"
+     }
+    },
+    "required": [
+     "metadata",
+     "gps",
+     "people",
+     "software"
+    ],
+    "title": "ExifOut",
     "type": "object"
    },
    "ExploitIn": {
@@ -3608,6 +3733,68 @@
     ]
    }
   },
+  "/api/v1/cases/{case_id}/evidence/{evidence_id}/metadata": {
+   "post": {
+    "description": "Read a file's EXIF/metadata with exiftool; optionally add a location entity from its GPS (ADR 0020).",
+    "operationId": "evidence_metadata_api_v1_cases__case_id__evidence__evidence_id__metadata_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "evidence_id",
+      "required": true,
+      "schema": {
+       "title": "Evidence Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExifIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExifOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Evidence Metadata",
+    "tags": [
+     "notes"
+    ]
+   }
+  },
   "/api/v1/cases/{case_id}/exploits": {
    "get": {
     "operationId": "list_exploits_api_v1_cases__case_id__exploits_get",
@@ -4769,6 +4956,74 @@
      }
     },
     "summary": "Get Dossier",
+    "tags": [
+     "subjects"
+    ]
+   }
+  },
+  "/api/v1/cases/{case_id}/subjects/{entity_id}/timeline": {
+   "get": {
+    "description": "Dated facts about this subject and everything in its dossier, newest first (ADR 0020).",
+    "operationId": "get_subject_timeline_api_v1_cases__case_id__subjects__entity_id__timeline_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "case_id",
+      "required": true,
+      "schema": {
+       "title": "Case Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "entity_id",
+      "required": true,
+      "schema": {
+       "title": "Entity Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "depth",
+      "required": false,
+      "schema": {
+       "default": 3,
+       "maximum": 4,
+       "minimum": 1,
+       "title": "Depth",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ChronoEvent"
+         },
+         "title": "Response Get Subject Timeline Api V1 Cases  Case Id  Subjects  Entity Id  Timeline Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Subject Timeline",
     "tags": [
      "subjects"
     ]
