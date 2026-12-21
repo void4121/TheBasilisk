@@ -46,7 +46,16 @@ class Gmp:
         self._r, self._w = reader, writer
 
     async def send(self, cmd: ET.Element) -> ET.Element:
-        """Send one command and return the parsed response element (raises GmpError on a non-2xx status)."""
+        """Send one command and return the parsed response element (raises GmpError on a non-2xx status
+        and on any connection/parse failure, so callers only ever see GmpError)."""
+        try:
+            return await self._send(cmd)
+        except GmpError:
+            raise
+        except (OSError, ConnectionError, asyncio.TimeoutError, asyncio.IncompleteReadError, ET.ParseError) as exc:
+            raise GmpError(f"{cmd.tag}: connection to gvmd failed ({type(exc).__name__}: {exc})") from None
+
+    async def _send(self, cmd: ET.Element) -> ET.Element:
         self._w.write(ET.tostring(cmd))
         await self._w.drain()
         parser = ET.XMLPullParser(events=("start", "end"))
@@ -81,13 +90,10 @@ class Gmp:
         return (await self.send(el("get_version"))).findtext("version", "")
 
     async def scan_configs(self) -> list[dict]:
-        try:
-            resp = await self.send(el("get_scan_configs"))          # GMP 22.4+
-            tag = "scan_config"
-        except GmpError:
-            resp = await self.send(el("get_configs"))               # older gvmd
-            tag = "config"
-        return [{"id": c.get("id"), "name": c.findtext("name", "")} for c in resp.findall(tag)]
+        # The GMP command is <get_configs> in every gvmd version (python-gvm's get_scan_configs sends it too).
+        # Never probe with unknown commands: gvmd answers "Bogus command name" and closes the session.
+        resp = await self.send(el("get_configs", usage_type="scan"))
+        return [{"id": c.get("id"), "name": c.findtext("name", "")} for c in resp.findall("config")]
 
     async def port_lists(self) -> list[dict]:
         resp = await self.send(el("get_port_lists"))

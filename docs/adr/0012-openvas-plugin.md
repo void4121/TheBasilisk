@@ -25,4 +25,4 @@ Options: run `gvm-cli` via `run_process`, use the `python-gvm` library, or speak
 
 ## Consequences
 - The app's OS user must be in the `_gvm` group (or use TLS). Documented in the tab and the plugin README.
-- Tested against a fake gvmd only; verify on Kali (GMP 22.4+; older gvmd falls back from get_scan_configs to get_configs).
+- Tested against a fake gvmd only; verify on Kali (GMP 22.4+; scan configs come from <get_configs usage_type="scan">; an unknown command makes gvmd close the session).

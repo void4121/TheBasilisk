@@ -30,9 +30,9 @@ def _answer(cmd: ET.Element, st: State, authed: bool) -> tuple[str, bool]:
         return '<get_version_response status="200"><version>22.4</version></get_version_response>', authed
     if not authed:
         return f'<{tag}_response status="401" status_text="Authenticate first"/>', authed
-    if tag == "get_scan_configs":
-        return (f'<get_scan_configs_response status="200"><scan_config id="{CONFIG_ID}"><name>Full and fast</name></scan_config>'
-                '<scan_config id="d21f6c81-2b88-4ac1-b7b4-a2a9f2ad4663"><name>Base</name></scan_config></get_scan_configs_response>'), authed
+    if tag == "get_configs":      # real GMP name (python-gvm calls it get_scan_configs, but sends <get_configs>)
+        return (f'<get_configs_response status="200"><config id="{CONFIG_ID}"><name>Full and fast</name></config>'
+                '<config id="d21f6c81-2b88-4ac1-b7b4-a2a9f2ad4663"><name>Base</name></config></get_configs_response>'), authed
     if tag == "get_port_lists":
         return f'<get_port_lists_response status="200"><port_list id="{PORTS_ID}"><name>All IANA assigned TCP</name></port_list></get_port_lists_response>', authed
     if tag == "get_scanners":
@@ -58,7 +58,10 @@ def _answer(cmd: ET.Element, st: State, authed: bool) -> tuple[str, bool]:
         if cmd.get("report_id") != REPORT_ID:
             return '<get_reports_response status="404" status_text="Failed to find report"/>', authed
         return f'<get_reports_response status="200">{REPORT}</get_reports_response>', authed
-    return f'<{tag}_response status="400" status_text="Bogus command name"/>', authed
+    return BOGUS, authed
+
+
+BOGUS = '<gmp_response status="400" status_text="Bogus command name"/>'
 
 
 def serve(path: str, st: State) -> socketserver.UnixStreamServer:
@@ -73,6 +76,8 @@ def serve(path: str, st: State) -> socketserver.UnixStreamServer:
                         st.commands.append(elem)
                         reply, authed = _answer(elem, st, authed)
                         self.request.sendall(reply.encode())
+                        if reply == BOGUS:   # like real gvmd: an unknown command ends the session
+                            return
                         parser = ET.XMLPullParser(events=("start", "end"))
 
     srv = socketserver.ThreadingUnixStreamServer(path, Handler)
