@@ -2,6 +2,20 @@
 Modular, self-hosted OSINT workbench for Kali Linux: cases, a link-analysis graph, and plugins that run
 tools (nmap, recon-ng, ...) as background jobs with live output. See `AGENTS.md` (rules) and `docs/` (design).
 
+## Screenshots
+*All data below is fabricated for the demo (reserved `example`/`198.51.100.x` addresses, invented people).*
+
+**Link-analysis graph** — a case's entities and relationships; drag the palette onto the canvas, right-click for transforms.
+![Link-analysis graph](docs/screenshots/graph.png)
+
+| Attack surface | Subject dossier |
+|---|---|
+| Per-domain rollup + CVEs ranked by severity/KEV/EPSS | Everything linked to a person, each link rated for confidence |
+| ![Attack surface](docs/screenshots/attack-surface.png) | ![Subject dossier](docs/screenshots/dossier.png) |
+
+**Exploitation (record & plan only)** — tracks what was tried against which finding and the outcome; the app never launches an exploit.
+![Exploitation planner](docs/screenshots/exploitation.png)
+
 ## Quick start (Kali)
 ```
 sudo apt install python3-venv nodejs npm      # Node 18+ is needed only to BUILD the UI
@@ -28,6 +42,12 @@ Forgot your password: `make reset-password u=admin`.
   ruled out), search launcher, web capture as hashed evidence, client & authorization block, activity log,
   confirmed-only client report (Case → Subjects).
 - **Breaches**: HIBP breaches and ransomware / extortion claims from ransomware.live + RansomLook (Case → Breaches).
+- **Vulnerability analysis**: asset-criticality tags, an attack-surface summary per domain, extra scanners
+  (`vuln_tools`: nuclei, nikto, testssl.sh), and CVEs ranked by severity + exploit likelihood (EPSS) + CISA KEV.
+- **Exploitation planner** (Case → Exploitation): **record & plan only** — links findings to candidate exploits
+  (searchsploit) and logs what was tried and the outcome for the report. The app never launches an exploit.
+- **More person OSINT**: company-registry & sanctions/PEP lookups (OpenCorporates, OpenSanctions — bring your own
+  key), likely-email guesses, photo EXIF/GPS from evidence, and a per-subject chronology.
 - Local login. Data lives OUTSIDE the code in `~/.local/share/osint-platform/` (DB, `secrets.json`, `evidence/`,
   plugin files incl. recon-ng modules, and `cases/` = every case as plain text): updating the code keeps it.
   `make where` shows it, `make backup` / `make restore f=...` back it up (ADR 0016).
