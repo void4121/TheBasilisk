@@ -54,3 +54,6 @@ Forgot your password: `make reset-password u=admin`.
 
 Only use against targets you own or are authorised to assess. The app listens on 127.0.0.1 only;
 to reach it from elsewhere put it behind HTTPS and set `OSINT_COOKIE_SECURE=1` (see docs/adr/0005).
+
+## License
+[MIT](LICENSE) — free to use, modify, and distribute; keep the copyright notice, no warranty.
